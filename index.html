@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>紫毛小羊大暴走｜3D 載入測試</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101827;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#stage{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+#panel{position:fixed;left:12px;top:12px;z-index:2;padding:10px 13px;border:1px solid #ffffff30;border-radius:12px;background:#101827cc;backdrop-filter:blur(8px);max-width:min(90vw,380px);font-size:14px;line-height:1.5}
+#status{color:#9fe6b8}#hint{color:#c5d0e0;font-size:12px;margin-top:4px}
+#error{display:none;position:fixed;inset:auto 12px 12px;z-index:3;padding:14px;border-radius:12px;background:#5b1722;color:#fff;white-space:pre-wrap;font-size:13px;line-height:1.5}
+#retry{margin-top:8px;padding:8px 12px;border:0;border-radius:8px;background:#fff;color:#182235;font-weight:700}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="panel"><strong>紫毛小羊大暴走｜3D 測試</strong><div id="status">正在檢查 WebGL…</div><div id="hint">成功後會看到旋轉方塊與地面。可拖曳旋轉視角。</div></div>
+<div id="error"></div>
+<script>
+(function(){
+ const status=document.getElementById('status'), errorBox=document.getElementById('error'), stage=document.getElementById('stage');
+ function fail(message){status.textContent='載入失敗';status.style.color='#ffb4b4';errorBox.style.display='block';errorBox.textContent=message;}
+ const probe=document.createElement('canvas');
+ let gl=null;
+ try{gl=probe.getContext('webgl2')||probe.getContext('webgl')||probe.getContext('experimental-webgl')}catch(e){}
+ if(!gl){fail('這個瀏覽器目前無法建立 WebGL 圖形環境。請確認 iOS 版本與 Safari 設定，並用一般 Safari 網頁開啟。');return;}
+ status.textContent='WebGL 可用，正在載入 3D 引擎…';
+ function load(url,onerror){
+   const s=document.createElement('script');s.src=url;s.onload=start;s.onerror=onerror;document.head.appendChild(s);
+ }
+ function start(){
+   if(!window.THREE){fail('Three.js 腳本已載入，但 THREE 未建立。');return;}
+   try{
+     const THREE=window.THREE;
+     const scene=new THREE.Scene();scene.background=new THREE.Color(0x172b43);
+     scene.fog=new THREE.Fog(0x172b43,12,34);
+     const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100);camera.position.set(5,5,8);camera.lookAt(0,0,0);
+     const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;stage.appendChild(renderer.domElement);
+     scene.add(new THREE.HemisphereLight(0xb9d9ff,0x34412d,2));
+     const light=new THREE.DirectionalLight(0xffffff,2.2);light.position.set(4,8,5);light.castShadow=true;scene.add(light);
+     const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:0x477a4b,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.05;floor.receiveShadow=true;scene.add(floor);
+     const cube=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.7,1.7),new THREE.MeshStandardMaterial({color:0x9b59e8,roughness:.55}));cube.position.y=.1;cube.castShadow=true;scene.add(cube);
+     const ball=new THREE.Mesh(new THREE.SphereGeometry(.48,24,18),new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:.8}));ball.position.set(-2,.0,0);ball.castShadow=true;scene.add(ball);
+     const grid=new THREE.GridHelper(30,30,0x9bb6a0,0x75917b);grid.position.y=-1.035;scene.add(grid);
+     let down=false,lastX=0,lastY=0,rot=0,tilt=.45;
+     renderer.domElement.addEventListener('pointerdown',e=>{down=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+     renderer.domElement.addEventListener('pointermove',e=>{if(!down)return;rot+=(e.clientX-lastX)*.008;tilt=Math.max(.12,Math.min(1.15,tilt+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY});
+     renderer.domElement.addEventListener('pointerup',()=>down=false);renderer.domElement.addEventListener('pointercancel',()=>down=false);
+     function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}
+     addEventListener('resize',resize);
+     status.textContent='3D 引擎載入成功！畫面正在渲染。';
+     status.style.color='#9fe6b8';
+     errorBox.style.display='none';
+     function frame(t){requestAnimationFrame(frame);cube.rotation.x=t*.00035;cube.rotation.y=t*.0005;ball.position.y=.1+Math.sin(t*.002)*.22;const r=9;camera.position.set(Math.sin(rot)*r,3+tilt*5,Math.cos(rot)*r);camera.lookAt(0,0,0);renderer.render(scene,camera)}
+     requestAnimationFrame(frame);
+   }catch(e){fail('3D 初始化發生錯誤：\n'+(e&&e.message?e.message:String(e)));}
+ }
+ load('https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js',function(){
+   status.textContent='第一個 CDN 無法載入，正在嘗試備援…';
+   load('https://unpkg.com/three@0.160.0/build/three.min.js',function(){fail('無法從兩個 CDN 載入 Three.js。請檢查網路或內容阻擋設定。');});
+ });
+})();
+</script>
+</body>
+</html>
