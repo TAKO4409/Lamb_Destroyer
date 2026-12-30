@@ -1,3 +1,4 @@
+import {mountScoreHud} from './ui/scoreHud.mjs'
 import {scoreRound} from './logic/scoreSystem.mjs'
 import {createRoundTracker} from './logic/roundTracker.mjs'
 import {mountDogHud} from './ui/dogHud.mjs'
@@ -101,6 +102,12 @@ function mount(T,status,register){
   releases.push(()=>canvas.remove())
   const input=createController(normalizeMovement)
   releases.push(()=>input.dispose())
+  const scoreRoot=document.createElement('div')
+  document.body.append(scoreRoot)
+  releases.push(()=>scoreRoot.remove())
+  releases.push(mountScoreHud(scoreRoot,canvas,{
+    rounds:0,totalScore:0,cleared:targets.filter(t=>t.hp===0).length,total:targets.length
+  }))
   const dogRoot=document.createElement('div')
   document.body.append(dogRoot)
   releases.push(()=>dogRoot.remove())
