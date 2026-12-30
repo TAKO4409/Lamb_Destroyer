@@ -33,3 +33,30 @@ test('keyboard priority, touch fallback, single ram and cleanup', () => {
   key('keydown','KeyW')
   assert.equal(input.read().y,0)
 })
+
+test('practice restart only leaves settle and never bypasses finish validation', () => {
+  assert.equal(advance('settle','practiceNext'),'explore')
+  for (const state of ['loading','flight','cleared','error']) {
+    assert.equal(advance(state,'practiceNext'),state)
+  }
+  for (const count of [undefined,-1,0.5,NaN]) {
+    assert.throws(()=>advance('settle','finish',count),RangeError)
+  }
+})
+
+test('visible events preserve a new input, hidden resets all controls', () => {
+  const target = Object.assign(new EventTarget(),{document:new EventTarget()})
+  const input = createController((x,y)=>({x,y}),target)
+  function visibility(state) {
+    target.document.visibilityState=state
+    target.document.dispatchEvent(new Event('visibilitychange'))
+  }
+  input.move(.7,0)
+  visibility('visible')
+  assert.equal(input.read().x,.7)
+  input.ram()
+  target.dispatchEvent(Object.assign(new Event('keydown'),{code:'ShiftLeft'}))
+  visibility('hidden')
+  assert.deepEqual(input.read(),{x:0,y:0,ram:false,sprint:false})
+  input.dispose()
+})
