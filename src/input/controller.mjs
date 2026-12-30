@@ -17,8 +17,11 @@ export function createController(normalizeMovement, target = window) {
     keys.add(e.code)
   }
   const release = e => keys.delete(e.code)
+  function onVisibility() {
+    if (target.document.visibilityState === 'hidden') reset()
+  }
   const bindings = [[target,'keydown',press], [target,'keyup',release],
-    [target,'blur',reset], [target.document,'visibilitychange',reset]]
+    [target,'blur',reset], [target.document,'visibilitychange',onVisibility]]
   for (const [obj,type,fn] of bindings) obj.addEventListener(type,fn)
   return {
     move(x,y) { stick = [x,y] },
