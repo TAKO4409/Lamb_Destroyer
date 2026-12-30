@@ -1,11 +1,13 @@
+import {mountDogHud} from './ui/dogHud.mjs'
+import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs'
 import {createFollowCamera} from './camera.mjs'
-import {findSpawn} from './logic/spawn.mjs'
+import {findSpawn,safeLanding} from './logic/spawn.mjs?v=2f004b33'
 import {mountImpactHud} from './ui/impactHud.mjs'
 import {createTargets,flightHits,occupied} from './logic/destruction.mjs'
 import {advance} from './core/state.mjs'
 import {normalizeMovement} from './utils/inputMath.mjs'
-import {createController} from './input/controller.mjs'
-import {mountControls} from './ui/controls.mjs'
+import {createController} from './input/controller.mjs?v=2f004b33'
+import {mountControls} from './ui/controls.mjs?v=2f004b33'
 import {pasture} from './scene.mjs?v=cam1'
 
 let activeCleanup = null
@@ -95,6 +97,10 @@ function mount(T,status,register){
   releases.push(()=>canvas.remove())
   const input=createController(normalizeMovement)
   releases.push(()=>input.dispose())
+  const dogRoot=document.createElement('div')
+  document.body.append(dogRoot)
+  releases.push(()=>dogRoot.remove())
+  releases.push(mountDogHud(dogRoot,canvas))
   const impactRoot=document.createElement('div')
   document.body.append(impactRoot)
   releases.push(()=>impactRoot.remove())
@@ -122,9 +128,21 @@ function mount(T,status,register){
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
     if(e.pointerId===drag) drag=null
   }
+  let hp=100, charge=0, launch
+  const origin=q.clone()
+  let lastHud=''
+  function updateHud(){
+    const charging=phase==='explore' && !dash && input.charging
+    const percent=charging ? Math.round(input.charge*100) : 0
+    const key=[hp,charging,percent,phase].join('/')
+    if(lastHud===key) return
+    lastHud=key
+    canvas.dispatchEvent(new CustomEvent('lamb:dog',{detail:{hp,maxHp:100,charging,percent,phase}}))
+  }
   let previous=0, dash=0, flight=0, wait=0
   function reset(){
     input.reset()
+    updateHud()
     drag=null
     previous=0
     dash=0
@@ -172,13 +190,14 @@ function mount(T,status,register){
     const dt=previous?Math.max(0,Math.min(.05,(now-previous)/1000)):0
     previous=now
     const a=input.read(), c=Math.cos(yaw), s=Math.sin(yaw)
+    if(phase!=='explore' || dash) input.cancelCharge()
     if(phase==='explore'){
       const strength=Math.hypot(a.x,a.y)
       if(!dash && strength){
         direction.set(a.x*c+a.y*s,0,a.y*c-a.x*s).normalize()
         sheep.rotation.y=Math.atan2(-direction.x,-direction.z)
       }
-      if(a.ram && !dash) dash=.36
+      if(a.ram && !dash){ charge=input.charge; dash=.36 }
       const moving=dash>0
       const oldX=p.x, oldZ=p.z
       p.addScaledVector(direction,moving?19*Math.min(dt,dash):dt*strength*(a.sprint?10:6))
@@ -193,34 +212,42 @@ function mount(T,status,register){
       dash=Math.max(0,dash-dt)
       if(moving && p.distanceTo(q)<1.55 && (q.x-p.x)*direction.x+(q.z-p.z)*direction.z>=0){
         phase=advance(phase,'hit')
+        launch=getLaunch(charge)
+        origin.copy(q)
+        hp=applyDogHit(hp,{type:'ram',charge}).hpAfter
         sweep=flightHits(targets)
         level.disabled=true
         dash=flight=0
       }
     } else if(phase==='flight'){
       const before=q.clone()
-      const step=Math.min(1.4-flight,dt)
-      flight+=step
-      q.addScaledVector(direction,step*10)
+      const step=Math.min(launch.duration-flight,dt)
+      flight=Math.min(launch.duration,flight+step)
+      const sample=sampleFlight(launch,flight)
+      q.copy(origin).addScaledVector(direction,sample.distance)
       q.x=bound(q.x)
       q.z=bound(q.z)
-      q.y=8*flight*(1.4-flight)
+      q.y=sample.height
       for(const hit of sweep(before,q,step,power)){
+        hp=applyDogHit(hp,{type:'impact',kind:targets[hit.id].kind}).hpAfter
         const model=models[hit.id]
         if(hit.destroyedNow) burst(model)
         model.visible=!hit.destroyedNow
         model.rotation.z=hit.hpAfter<hit.maxHp ? .07 : 0
         canvas.dispatchEvent(new CustomEvent('lamb:impact',{bubbles:true,detail:{...hit,powerLevel:power}}))
       }
-      dog.rotation.x=flight*Math.PI*2/1.4
-      if(flight>=1.4){
+      dog.rotation.x=flight*Math.PI*2/launch.duration
+      if(flight>=launch.duration){
+        hp=applyDogHit(hp,{type:'land'}).hpAfter
+        dog.rotation.x=0
         phase=advance(phase,'landed')
         wait=.8
       }
     } else if(phase==='settle' && !noSpace && (wait-=dt)<=0){
       level.disabled=false
-      const spawn=findSpawn(p,targets)
+      const spawn=hp===0 ? findSpawn(p,targets) : safeLanding(q,targets)
       if(spawn){
+        if(hp===0) hp=100
         q.set(spawn.x,0,spawn.z)
         dog.rotation.x=0
         phase=advance(phase,'practiceNext')
@@ -230,6 +257,7 @@ function mount(T,status,register){
         level.onclick=()=>location.reload()
       }
     }
+    updateHud()
     const exploring=phase==='explore'
     shadow.position.set(q.x,.025,q.z)
     marker.visible=exploring
