@@ -1,3 +1,4 @@
+import {mountDogHud} from './ui/dogHud.mjs'
 import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs'
 import {createFollowCamera} from './camera.mjs'
 import {findSpawn,safeLanding} from './logic/spawn.mjs'
@@ -96,6 +97,10 @@ function mount(T,status,register){
   releases.push(()=>canvas.remove())
   const input=createController(normalizeMovement)
   releases.push(()=>input.dispose())
+  const dogRoot=document.createElement('div')
+  document.body.append(dogRoot)
+  releases.push(()=>dogRoot.remove())
+  releases.push(mountDogHud(dogRoot,canvas))
   const impactRoot=document.createElement('div')
   document.body.append(impactRoot)
   releases.push(()=>impactRoot.remove())
@@ -137,6 +142,7 @@ function mount(T,status,register){
   let previous=0, dash=0, flight=0, wait=0
   function reset(){
     input.reset()
+    updateHud()
     drag=null
     previous=0
     dash=0
@@ -262,7 +268,6 @@ function mount(T,status,register){
     arrow.style.transform='rotate('+(Math.atan2(q.z-p.z,q.x-p.x)+yaw)+'rad)'
     status.textContent=noSpace?'找不到安全位置':exploring?'狗狗 '+p.distanceTo(q).toFixed(1)+' m · '+(dash?'衝刺中':'靠近後衝撞'):
       phase==='flight'?'命中！狗狗飛行中':'落地！準備下一次'
-    status.textContent+=' · '+hp+' HP'+(input.charging?' '+Math.round(input.charge*100)+'%':'')
     for(const chip of chips){
       if(!chip.mesh.visible) continue
       chip.life-=dt
