@@ -1,3 +1,4 @@
+import {findSpawn} from './logic/spawn.mjs'
 import {mountImpactHud} from './ui/impactHud.mjs'
 import {createTargets,flightHits,occupied} from './logic/destruction.mjs'
 import {advance} from './core/state.mjs'
@@ -70,6 +71,7 @@ function mount(T,status,register){
   const level=document.createElement('button')
   level.type='button'
   level.style.cssText='position:fixed;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));padding:10px;color:white;background:#38255b;border:0;border-radius:15px;touch-action:manipulation'
+  let noSpace=false
   let power=1, sweep
   const label=()=>{level.textContent='測試 Lv.'+power}
   label()
@@ -212,11 +214,18 @@ function mount(T,status,register){
         phase=advance(phase,'landed')
         wait=.8
       }
-    } else if(phase==='settle' && (wait-=dt)<=0){
+    } else if(phase==='settle' && !noSpace && (wait-=dt)<=0){
       level.disabled=false
-      do { q.set(Math.random()*32-16,0,Math.random()*32-16) } while(q.distanceTo(p)<5 || targets.some(t=>occupied(t,q,1.6)))
-      dog.rotation.x=0
-      phase=advance(phase,'practiceNext')
+      const spawn=findSpawn(p,targets)
+      if(spawn){
+        q.set(spawn.x,0,spawn.z)
+        dog.rotation.x=0
+        phase=advance(phase,'practiceNext')
+      } else {
+        noSpace=true
+        level.textContent='重新試玩'
+        level.onclick=()=>location.reload()
+      }
     }
     const exploring=phase==='explore'
     shadow.position.set(q.x,.025,q.z)
@@ -227,7 +236,7 @@ function mount(T,status,register){
     camera.lookAt(focus.x,focus.y+.7,focus.z)
     arrow.textContent=exploring?'➤':''
     arrow.style.transform='rotate('+(Math.atan2(q.z-p.z,q.x-p.x)+yaw)+'rad)'
-    status.textContent=exploring?'狗狗 '+p.distanceTo(q).toFixed(1)+' m · '+(dash?'衝刺中':'靠近後衝撞'):
+    status.textContent=noSpace?'找不到安全位置':exploring?'狗狗 '+p.distanceTo(q).toFixed(1)+' m · '+(dash?'衝刺中':'靠近後衝撞'):
       phase==='flight'?'命中！狗狗飛行中':'落地！準備下一次'
     for(const chip of chips){
       if(!chip.mesh.visible) continue
