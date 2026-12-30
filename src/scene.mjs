@@ -1,0 +1,62 @@
+export function pasture(T) {
+  const scene = new T.Scene()
+  scene.background = new T.Color(0xa8e1fe)
+  scene.fog = new T.Fog(0xa8e1fe,28,68)
+  scene.add(new T.HemisphereLight(0xfff8ec,0xb5c8aa,1.9))
+  const sun = new T.DirectionalLight(0xffefd1,2)
+  sun.position.set(5,10,4)
+  scene.add(sun)
+  const ball = new T.SphereGeometry(1,14,10)
+  const box = new T.BoxGeometry()
+  const materials = new Map()
+  function part(parent,color,x,y,z,w,h,d,geo=ball) {
+    if (!materials.has(color)) materials.set(color,new T.MeshLambertMaterial({color}))
+    const m = new T.Mesh(geo,materials.get(color))
+    m.position.set(x,y,z)
+    m.scale.set(w,h,d)
+    parent.add(m)
+    return m
+  }
+  part(scene,0x8fcf65,0,-.1,0,100,.2,100,box)
+  for(let i=0;i<32;i++){
+    const a=i*Math.PI/16, x=Math.cos(a), z=Math.sin(a)
+    part(scene,i%2?0x509f71:0x6eaf77,x*38,0,z*38,9,4+i%6,9)
+    part(scene,0x95603f,x*26,1,z*26,.5,2,.5,box)
+    part(scene,i%2?0x388864:0x579740,x*26,3,z*26,1.8,2.6,1.8)
+  }
+  for(const s of [-1,1]){
+    for(let i=-23;i<=23;i+=2){
+      part(scene,0xb78048,s*23,.45,i,.23,.9,.23,box)
+      part(scene,0xb78048,i,.45,s*23,.23,.9,.23,box)
+    }
+    part(scene,0xe3ad6c,s*23,.6,0,.14,.22,46,box)
+    part(scene,0xe3ad6c,0,.6,s*23,46,.22,.14,box)
+  }
+  for(let i=0;i<90;i++) part(scene,0x7ac159,21*Math.sin(i*31),.001,21*Math.cos(i*17),.65,.012,.26)
+  function animal(lamb){
+    const body=new T.Group()
+    scene.add(body)
+    const coat=lamb?0x9951df:0xd88436, face=lamb?0x483353:0xf3ac52
+    part(body,coat,0,.75,0,.59,.53,.81)
+    if(lamb) for(let i=0;i<10;i++){
+      const a=i*Math.PI/5
+      part(body,i%2?0xb379f6:0xa76bed,.4*Math.cos(a),.92,.59*Math.sin(a),.34,.42,.34)
+    }
+    part(body,face,0,1,-.69,.5,.5,.47)
+    part(body,0xfff2db,0,.86,-1.05,.28,.21,.2)
+    part(body,0x302439,0,.94,-1.21,.115,.08,.08)
+    for(const s of [-1,1]){
+      for(const z of [-.4,.4]) part(body,face,s*.31,.3,z,.135,.3,.135)
+      part(body,0x231829,s*.2,1.1,-1.11,.065,.085,.06)
+      part(body,lamb?coat:0x743e24,s*.48,1,-.64,.15,lamb?.17:.38,.22)
+      if(lamb) part(body,0xffdb90,s*.45,1.3,-.69,1,1,1,new T.TorusGeometry(.23,.09,7,18,5)).rotation.y=s*1.3
+    }
+    part(body,0xfff6e6,0,.98,.73,.19,lamb?.2:.4,.18).rotation.x=.65
+    return body
+  }
+  const sheep=animal(true),dog=animal(false)
+  const shadow=part(scene,0x61964a,0,.02,0,.64,.018,.85)
+  const marker=part(scene,0xffb51d,0,0,0,1,1,1,new T.ConeGeometry(.25,.48,5))
+  marker.rotation.z=Math.PI
+  return {scene,sheep,dog,marker,shadow}
+}
