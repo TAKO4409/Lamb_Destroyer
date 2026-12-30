@@ -18,6 +18,7 @@ export function pasture(T) {
     return m
   }
   part(scene,0x8fcf65,0,-.1,0,100,.2,100,box)
+  const startOfScenery=scene.children.length
   for(let i=0;i<32;i++){
     const a=i*Math.PI/16, x=Math.cos(a), z=Math.sin(a)
     part(scene,i%2?0x509f71:0x6eaf77,x*38,0,z*38,9,4+i%6,9)
@@ -32,6 +33,7 @@ export function pasture(T) {
     part(scene,0xe3ad6c,s*23,.6,0,.14,.22,46,box)
     part(scene,0xe3ad6c,0,.6,s*23,46,.22,.14,box)
   }
+  const scenery=scene.children.slice(startOfScenery)
   for(let i=0;i<90;i++) part(scene,0x7ac159,21*Math.sin(i*31),.001,21*Math.cos(i*17),.65,.012,.26)
   function animal(lamb){
     const body=new T.Group()
@@ -103,5 +105,5 @@ export function pasture(T) {
     }
     return g
   }
-  return {scene,sheep,dog,marker,shadow,buildTarget}
+  return {scene,scenery,sheep,dog,marker,shadow,buildTarget}
 }

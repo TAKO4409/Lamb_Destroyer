@@ -1,3 +1,4 @@
+import {createFollowCamera} from './camera.mjs'
 import {findSpawn} from './logic/spawn.mjs'
 import {mountImpactHud} from './ui/impactHud.mjs'
 import {createTargets,flightHits,occupied} from './logic/destruction.mjs'
@@ -5,7 +6,7 @@ import {advance} from './core/state.mjs'
 import {normalizeMovement} from './utils/inputMath.mjs'
 import {createController} from './input/controller.mjs'
 import {mountControls} from './ui/controls.mjs'
-import {pasture} from './scene.mjs'
+import {pasture} from './scene.mjs?v=cam1'
 
 let activeCleanup = null
 
@@ -36,7 +37,7 @@ function mount(T,status,register){
   const renderer=new T.WebGLRenderer({antialias:true})
   releases.push(()=>renderer.dispose())
   const canvas=renderer.domElement
-  const {scene,sheep,dog,marker,shadow,buildTarget}=pasture(T)
+  const {scene,scenery,sheep,dog,marker,shadow,buildTarget}=pasture(T)
   releases.push(()=>{
     const resources=new Set()
     scene.traverse(obj=>{
@@ -79,6 +80,8 @@ function mount(T,status,register){
   document.body.append(level)
   releases.push(()=>level.remove())
   const camera=new T.PerspectiveCamera(55,1,.1,100)
+  const follow=createFollowCamera(T,camera,[...scenery,...models])
+  releases.push(follow.dispose)
   function resize(){
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
     renderer.setSize(innerWidth,innerHeight)
@@ -232,8 +235,7 @@ function mount(T,status,register){
     marker.visible=exploring
     marker.position.set(q.x,2.2+.12*Math.sin(now*.005),q.z)
     focus.lerp(exploring?p:q,1-Math.exp(-9*dt))
-    camera.position.set(focus.x+s*8,focus.y+5.5,focus.z+c*8)
-    camera.lookAt(focus.x,focus.y+.7,focus.z)
+    follow.update(focus,exploring?p:q,yaw,dt)
     arrow.textContent=exploring?'➤':''
     arrow.style.transform='rotate('+(Math.atan2(q.z-p.z,q.x-p.x)+yaw)+'rad)'
     status.textContent=noSpace?'找不到安全位置':exploring?'狗狗 '+p.distanceTo(q).toFixed(1)+' m · '+(dash?'衝刺中':'靠近後衝撞'):
