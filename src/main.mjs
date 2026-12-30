@@ -4,7 +4,12 @@ import {createController} from './input/controller.mjs'
 import {mountControls} from './ui/controls.mjs'
 import {pasture} from './scene.mjs'
 
+let activeCleanup = null
+
 export function start(T,status) {
+  activeCleanup?.()
+  let stopped = false
+  let frameId = 0
   const renderer=new T.WebGLRenderer({antialias:true})
   const canvas=renderer.domElement
   const {scene,sheep,dog,marker,shadow}=pasture(T)
@@ -19,7 +24,7 @@ export function start(T,status) {
   addEventListener('resize',resize)
   document.body.append(canvas)
   const input=createController(normalizeMovement)
-  mountControls(document.querySelector('#controls'),input)
+  const unmount = mountControls(document.querySelector('#controls'),input)
   const arrow=document.querySelector('#arrow')
   const p=sheep.position, q=dog.position
   p.set(0,0,4)
@@ -30,7 +35,7 @@ export function start(T,status) {
     if(drag!==null || e.button!==0) return
     drag=e.pointerId
     lastX=e.clientX
-    canvas.setPointerCapture(drag)
+    try { canvas.setPointerCapture(drag) } catch { drag=null }
   }
   canvas.onpointermove=e=>{
     if(e.pointerId!==drag) return
@@ -49,10 +54,39 @@ export function start(T,status) {
   }
   addEventListener('blur',reset)
   addEventListener('pagehide',reset)
-  document.addEventListener('visibilitychange',reset)
+  function onVisibility(){
+    if(document.visibilityState==='hidden') reset()
+  }
+  document.addEventListener('visibilitychange',onVisibility)
+
+  function cleanup(){
+    if(stopped) return
+    stopped=true
+    cancelAnimationFrame(frameId)
+    removeEventListener('resize',resize)
+    removeEventListener('blur',reset)
+    removeEventListener('pagehide',reset)
+    document.removeEventListener('visibilitychange',onVisibility)
+    canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=null
+    canvas.onpointercancel=canvas.onlostpointercapture=null
+    unmount()
+    input.dispose()
+    // The pasture shares geometry and materials across many meshes.
+    const resources=new Set()
+    scene.traverse(obj=>{
+      if(obj.geometry) resources.add(obj.geometry)
+      if(obj.material) resources.add(obj.material)
+    })
+    for(const resource of resources) resource.dispose()
+    renderer.dispose()
+    canvas.remove()
+    if(activeCleanup===cleanup) activeCleanup=null
+  }
+  activeCleanup=cleanup
   const direction=new T.Vector3(0,0,-1), focus=p.clone()
   const bound=n=>Math.max(-22,Math.min(22,n))
   function frame(now){
+    if(stopped) return
     const dt=previous?Math.max(0,Math.min(.05,(now-previous)/1000)):0
     previous=now
     const a=input.read(), c=Math.cos(yaw), s=Math.sin(yaw)
@@ -83,11 +117,11 @@ export function start(T,status) {
         phase=advance(phase,'landed')
         wait=.8
       }
-    } else if((wait-=dt)<=0){
+    } else if(phase==='settle' && (wait-=dt)<=0){
       // Free practice has no destructible map or settlement rewards yet.
       do { q.set(Math.random()*32-16,0,Math.random()*32-16) } while(q.distanceTo(p)<5)
       dog.rotation.x=0
-      phase=advance('loading','ready')
+      phase=advance(phase,'practiceNext')
     }
     const exploring=phase==='explore'
     shadow.position.set(q.x,.025,q.z)
@@ -101,7 +135,8 @@ export function start(T,status) {
     status.textContent=exploring?'狗狗 '+p.distanceTo(q).toFixed(1)+' m · '+(dash?'衝刺中':'靠近後衝撞'):
       phase==='flight'?'命中！狗狗飛行中':'落地！準備下一次'
     renderer.render(scene,camera)
-    requestAnimationFrame(frame)
+    frameId=requestAnimationFrame(frame)
   }
-  requestAnimationFrame(frame)
+  frameId=requestAnimationFrame(frame)
+  return cleanup
 }
