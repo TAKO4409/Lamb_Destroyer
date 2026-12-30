@@ -63,14 +63,15 @@ export function mountControls(root, input) {
     input.move(0, 0)
   }
 
-  function releaseRam() {
+  function releaseRam(fire=false) {
+    if(ramId!==null) input.release(fire)
     ramId = null
     ram.classList.remove('cl001-active')
   }
 
   function end(e) {
     if (e.pointerId === stickId) releaseStick()
-    if (e.pointerId === ramId) releaseRam()
+    if (e.pointerId === ramId) releaseRam(e.type==='pointerup')
   }
 
   function releaseAll() {
@@ -89,7 +90,7 @@ export function mountControls(root, input) {
   listen(ram, 'pointerdown', e => {
     if (ramId !== null || !claim(e, ram)) return
     ramId = e.pointerId
-    input.ram()
+    input.hold()
   })
 
   for (const element of [stick, ram]) {

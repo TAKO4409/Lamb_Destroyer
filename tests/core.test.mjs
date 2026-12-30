@@ -22,6 +22,8 @@ test('keyboard priority, touch fallback, single ram and cleanup', () => {
   input.move(.5,0)
   key('keydown','KeyW')
   key('keydown','Space')
+  assert.equal(input.read().ram,false)
+  key('keyup','Space')
   assert.deepEqual(input.read(),{x:0,y:-1,d:0,ram:true,sprint:false})
   key('keyup','KeyW')
   assert.deepEqual(input.read(),{x:.5,y:0,d:.12,ram:false,sprint:false})
