@@ -1,3 +1,4 @@
+import {createTargets,flightHits,occupied} from './logic/destruction.mjs'
 import {advance} from './core/state.mjs'
 import {normalizeMovement} from './utils/inputMath.mjs'
 import {createController} from './input/controller.mjs'
@@ -33,7 +34,7 @@ function mount(T,status,register){
   const renderer=new T.WebGLRenderer({antialias:true})
   releases.push(()=>renderer.dispose())
   const canvas=renderer.domElement
-  const {scene,sheep,dog,marker,shadow}=pasture(T)
+  const {scene,sheep,dog,marker,shadow,buildTarget}=pasture(T)
   releases.push(()=>{
     const resources=new Set()
     scene.traverse(obj=>{
@@ -42,6 +43,38 @@ function mount(T,status,register){
     })
     for(const resource of resources) resource.dispose()
   })
+  const targets=createTargets()
+  const models=targets.map(buildTarget)
+  // Reuse a bounded pool. Debris is visual only and never participates in damage.
+  const chips=Array.from({length:24},()=>{
+    const mesh=new T.Mesh(models[0].children[0].geometry,models[0].children[0].material)
+    mesh.visible=false
+    scene.add(mesh)
+    return {mesh,v:new T.Vector3(),life:0}
+  })
+  let cursor=0
+  function burst(model){
+    for(let k=0;k<8;k++){
+      const chip=chips[cursor++%chips.length]
+      const angle=k*Math.PI/4
+      chip.mesh.material=model.children[k%model.children.length].material
+      chip.mesh.position.copy(model.position)
+      chip.mesh.position.y=.8
+      chip.mesh.scale.set(.17,.12,.3)
+      chip.mesh.visible=true
+      chip.v.set(3*Math.cos(angle),2+k%3,3*Math.sin(angle))
+      chip.life=.68
+    }
+  }
+  const level=document.createElement('button')
+  level.type='button'
+  level.style.cssText='position:fixed;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));padding:10px;color:white;background:#38255b;border:0;border-radius:15px;touch-action:manipulation'
+  let power=1, sweep, feedback=''
+  const label=()=>{level.textContent='測試 Lv.'+power}
+  label()
+  level.onclick=()=>{power=power%4+1; label(); level.blur()}
+  document.body.append(level)
+  releases.push(()=>level.remove())
   const camera=new T.PerspectiveCamera(55,1,.1,100)
   function resize(){
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
@@ -137,28 +170,49 @@ function mount(T,status,register){
       }
       if(a.ram && !dash) dash=.36
       const moving=dash>0
+      const oldX=p.x, oldZ=p.z
       p.addScaledVector(direction,moving?19*Math.min(dt,dash):dt*strength*(a.sprint?10:6))
       p.x=bound(p.x)
       p.z=bound(p.z)
+      // Slide along solid props without allowing sheep damage.
+      const intendedZ=p.z
+      p.z=oldZ
+      if(targets.some(t=>occupied(t,p,.48))) p.x=oldX
+      p.z=intendedZ
+      if(targets.some(t=>occupied(t,p,.48))) p.z=oldZ
       dash=Math.max(0,dash-dt)
       if(moving && p.distanceTo(q)<1.55 && (q.x-p.x)*direction.x+(q.z-p.z)*direction.z>=0){
         phase=advance(phase,'hit')
+        sweep=flightHits(targets)
+        level.disabled=true
+        feedback=''
         dash=flight=0
       }
     } else if(phase==='flight'){
-      flight=Math.min(1.4,flight+dt)
-      q.addScaledVector(direction,dt*10)
+      const before=q.clone()
+      const step=Math.min(1.4-flight,dt)
+      flight+=step
+      q.addScaledVector(direction,step*10)
       q.x=bound(q.x)
       q.z=bound(q.z)
       q.y=8*flight*(1.4-flight)
+      for(const hit of sweep(before,q,step,power)){
+        const model=models[hit.id]
+        if(hit.destroyedNow) burst(model)
+        model.visible=!hit.destroyedNow
+        model.rotation.z=hit.hpAfter<hit.maxHp ? .07 : 0
+        feedback=hit.name+(hit.destroyedNow?' 破壞！':' '+hit.hpAfter+'/'+hit.maxHp)
+        if(hit.hpAfter===1 && power<hit.minLevel) feedback+=' 需 Lv.'+hit.minLevel
+        canvas.dispatchEvent(new CustomEvent('lamb:impact',{bubbles:true,detail:{...hit,powerLevel:power}}))
+      }
       dog.rotation.x=flight*Math.PI*2/1.4
       if(flight>=1.4){
         phase=advance(phase,'landed')
         wait=.8
       }
     } else if(phase==='settle' && (wait-=dt)<=0){
-      // Free practice has no destructible map or settlement rewards yet.
-      do { q.set(Math.random()*32-16,0,Math.random()*32-16) } while(q.distanceTo(p)<5)
+      level.disabled=false
+      do { q.set(Math.random()*32-16,0,Math.random()*32-16) } while(q.distanceTo(p)<5 || targets.some(t=>occupied(t,q,1.6)))
       dog.rotation.x=0
       phase=advance(phase,'practiceNext')
     }
@@ -172,7 +226,16 @@ function mount(T,status,register){
     arrow.textContent=exploring?'➤':''
     arrow.style.transform='rotate('+(Math.atan2(q.z-p.z,q.x-p.x)+yaw)+'rad)'
     status.textContent=exploring?'狗狗 '+p.distanceTo(q).toFixed(1)+' m · '+(dash?'衝刺中':'靠近後衝撞'):
-      phase==='flight'?'命中！狗狗飛行中':'落地！準備下一次'
+      phase==='flight'?'命中！'+(feedback||'狗狗飛行中'):'落地！'+(feedback||'準備下一次')
+    for(const chip of chips){
+      if(!chip.mesh.visible) continue
+      chip.life-=dt
+      chip.v.y-=15*dt
+      chip.mesh.position.addScaledVector(chip.v,dt)
+      chip.mesh.rotation.x+=dt*9
+      chip.mesh.rotation.y+=dt*6
+      chip.mesh.visible=chip.life>0 && chip.mesh.position.y>0
+    }
     renderer.render(scene,camera)
     frameId=requestAnimationFrame(frame)
   }
