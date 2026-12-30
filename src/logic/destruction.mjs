@@ -28,7 +28,7 @@ export function occupied(t,p,r=.6){
 
 // Clip the flight segment against the box expanded by the dog's hitbox.
 function entry(t,a,b){
-  let lo=0, hi=1
+  let lo=0, hi=1, face=null, sign=0
   for(const [axis,min,max] of [
     ['x',t.x-t.w-.6,t.x+t.w+.6],['z',t.z-t.d-.6,t.z+t.d+.6],['y',-1.5,t.h]
   ]){
@@ -38,11 +38,15 @@ function entry(t,a,b){
       continue
     }
     const u=(min-a[axis])/delta, v=(max-a[axis])/delta
-    lo=Math.max(lo,Math.min(u,v))
+    if(Math.min(u,v)>=lo){
+      lo=Math.min(u,v)
+      face=axis
+      sign=-Math.sign(delta)
+    }
     hi=Math.min(hi,Math.max(u,v))
     if(lo>hi) return null
   }
-  return lo
+  return {time:lo,face,sign}
 }
 
 export function flightHits(targets){
@@ -50,18 +54,59 @@ export function flightHits(targets){
   return function sweep(a,b,dt,powerLevel){
     if(dt<=0) return []
     const speed=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z)/dt
-    const hits=[]
+    const contacts=[]
     for(const t of targets){
       if(!t.hp) continue
-      const time=entry(t,a,b)
-      if(time!==null && !touching.has(t.id)){
-        const result=resolveDamage({hp:t.hp,minLevel:t.minLevel,powerLevel,speed})
-        t.hp=result.hpAfter
-        hits.push({...result,time,id:t.id,name:t.name,minLevel:t.minLevel,maxHp:t.maxHp})
-      }
-      if(t.hp && occupied(t,b) && b.y<=t.h && b.y>=-1.5) touching.add(t.id)
-      else touching.delete(t.id)
+      if(!occupied(t,a) || a.y>t.h || a.y< -1.5) touching.delete(t.id)
+      const contact=entry(t,a,b)
+      if(contact && !touching.has(t.id)) contacts.push({t,...contact})
     }
-    return hits.sort((a,b)=>a.time-b.time)
+    // Resolve in travel order; never damage objects behind a survivor.
+    contacts.sort((left,right)=>left.time-right.time)
+    const hits=[]
+    for(const {t,time,face,sign} of contacts){
+      const result=resolveDamage({hp:t.hp,minLevel:t.minLevel,powerLevel,speed})
+      t.hp=result.hpAfter
+      touching.add(t.id)
+      hits.push({...result,time,face,sign,id:t.id,name:t.name,minLevel:t.minLevel,maxHp:t.maxHp})
+      if(!result.destroyedNow) break
+    }
+    return hits
+  }
+}
+
+
+// Vertical launch remains ballistic: all current props exceed the maximum arc.
+// Reflect only the incoming normal component; retain most tangential speed.
+export function createFlightMotion(targets,direction,launch){
+  const sweep=flightHits(targets)
+  const speed=launch.distance/launch.duration
+  const velocity={x:direction.x*speed,z:direction.z*speed}
+  const bound=n=>Math.max(-22,Math.min(22,n))
+  return function advance(position,height,dt,power){
+    let remaining=dt
+    const hits=[]
+    // Consume the unused fraction of each step along the reflected trajectory.
+    // Cap iterations for wedged corner contacts, never skip through a wall.
+    for(let pass=0;pass<6 && remaining>1e-9;pass++){
+      const end={x:bound(position.x+velocity.x*remaining),
+                 z:bound(position.z+velocity.z*remaining),y:height}
+      const events=sweep(position,end,remaining,power)
+      hits.push(...events)
+      const last=events[events.length-1]
+      if(!last || last.destroyedNow){
+        Object.assign(position,end)
+        break
+      }
+      for(const k of ['x','y','z']) position[k]+=(end[k]-position[k])*last.time
+      const axis=last.face
+      if(axis!=='x' && axis!=='z') break
+      position[axis]+=last.sign*.001
+      velocity[axis]*=-.5
+      velocity[axis==='x'?'z':'x']*=.9
+      remaining*=1-last.time
+    }
+    position.y=height
+    return hits
   }
 }
