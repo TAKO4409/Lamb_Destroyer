@@ -1,9 +1,12 @@
+import {mountScoreHud} from './ui/scoreHud.mjs'
+import {scoreRound} from './logic/scoreSystem.mjs'
+import {createRoundTracker} from './logic/roundTracker.mjs'
 import {mountDogHud} from './ui/dogHud.mjs'
 import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs'
 import {createFollowCamera} from './camera.mjs'
 import {findSpawn,safeLanding} from './logic/spawn.mjs?v=2f004b33'
 import {mountImpactHud} from './ui/impactHud.mjs'
-import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=bounce1'
+import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=score1'
 import {advance} from './core/state.mjs'
 import {normalizeMovement} from './utils/inputMath.mjs'
 import {createController} from './input/controller.mjs?v=2f004b33'
@@ -49,6 +52,8 @@ function mount(T,status,register){
     for(const resource of resources) resource.dispose()
   })
   const targets=createTargets()
+  const tracker=createRoundTracker(targets,scoreRound)
+  let round=null
   const models=targets.map(buildTarget)
   // Reuse a bounded pool. Debris is visual only and never participates in damage.
   const chips=Array.from({length:24},()=>{
@@ -97,6 +102,12 @@ function mount(T,status,register){
   releases.push(()=>canvas.remove())
   const input=createController(normalizeMovement)
   releases.push(()=>input.dispose())
+  const scoreRoot=document.createElement('div')
+  document.body.append(scoreRoot)
+  releases.push(()=>scoreRoot.remove())
+  releases.push(mountScoreHud(scoreRoot,canvas,{
+    rounds:0,totalScore:0,cleared:targets.filter(t=>t.hp===0).length,total:targets.length
+  }))
   const dogRoot=document.createElement('div')
   document.body.append(dogRoot)
   releases.push(()=>dogRoot.remove())
@@ -188,6 +199,9 @@ function mount(T,status,register){
     hp=applyDogHit(hp,{type:'land'}).hpAfter
     dog.rotation.x=0
     phase=advance(phase,'landed')
+    const result=round.finish()
+    round=null
+    if(result) canvas.dispatchEvent(new CustomEvent('lamb:round',{detail:result}))
     wait=.8
   }
   function frame(now){
@@ -221,7 +235,8 @@ function mount(T,status,register){
         phase=advance(phase,'hit')
         launch=getLaunch(charge)
         hp=applyDogHit(hp,{type:'ram',charge}).hpAfter
-        moveDog=createFlightMotion(targets,direction,launch)
+        round=tracker.begin()
+        moveDog=createFlightMotion(targets,direction,launch,round.recordDistance)
         level.disabled=true
         dash=flight=0
       }
@@ -230,6 +245,7 @@ function mount(T,status,register){
       flight=Math.min(launch.duration,flight+step)
       const sample=sampleFlight(launch,flight)
       for(const hit of moveDog(q,sample.height,step,power)){
+        round.recordHit(hit)
         hp=applyDogHit(hp,{type:'impact',kind:targets[hit.id].kind}).hpAfter
         const model=models[hit.id]
         if(hit.destroyedNow) burst(model)

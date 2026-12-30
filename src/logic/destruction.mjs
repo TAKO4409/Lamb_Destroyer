@@ -78,7 +78,7 @@ export function flightHits(targets){
 
 // Vertical launch remains ballistic: all current props exceed the maximum arc.
 // Reflect only the incoming normal component; retain most tangential speed.
-export function createFlightMotion(targets,direction,launch){
+export function createFlightMotion(targets,direction,launch,recordDistance=()=>{}){
   const sweep=flightHits(targets)
   const speed=launch.distance/launch.duration
   const velocity={x:direction.x*speed,z:direction.z*speed}
@@ -91,13 +91,16 @@ export function createFlightMotion(targets,direction,launch){
     for(let pass=0;pass<6 && remaining>1e-9;pass++){
       const end={x:bound(position.x+velocity.x*remaining),
                  z:bound(position.z+velocity.z*remaining),y:height}
+      const metres=Math.hypot(end.x-position.x,end.z-position.z)
       const events=sweep(position,end,remaining,power)
       hits.push(...events)
       const last=events[events.length-1]
       if(!last || last.destroyedNow){
+        recordDistance(metres)
         Object.assign(position,end)
         break
       }
+      recordDistance(metres*last.time)
       for(const k of ['x','y','z']) position[k]+=(end[k]-position[k])*last.time
       const axis=last.face
       if(axis!=='x' && axis!=='z') break
