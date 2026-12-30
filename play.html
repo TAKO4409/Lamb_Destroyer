@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>紫毛小羊大暴走 · 牧場試跑</title>
+<style>
+body{margin:0;background:#172538;color:white;font:bold 15px system-ui;overflow:hidden;user-select:none}
+canvas{display:block;touch-action:none}
+#hud,#rotate{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#20193de0;border-radius:22px;padding:9px 18px;white-space:nowrap;pointer-events:none;z-index:2}
+#arrow{display:inline-block;color:#ffda63;margin-right:10px}
+#rotate{display:none;top:22%}
+@media(orientation:portrait){#rotate{display:block}}
+</style>
+<div id="hud"><span id="arrow"></span><span id="status">牧場載入中…</span></div>
+<div id="rotate">請把手機橫放</div><div id="controls"></div>
+<script type="module">
+const status = document.querySelector('#status')
+function load(url){
+  return new Promise((resolve,reject)=>{
+    const s = document.createElement('script')
+    const timer = setTimeout(()=>{s.remove(); reject()},8000)
+    s.onload = ()=>{clearTimeout(timer); window.THREE ? resolve() : reject()}
+    s.onerror = ()=>{clearTimeout(timer); reject()}
+    s.src = url
+    document.head.append(s)
+  })
+}
+try {
+  const {start} = await import('./src/main.mjs')
+  await load('https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js')
+    .catch(()=>load('https://unpkg.com/three@0.160.0/build/three.min.js'))
+  const cleanup=start(window.THREE,status)
+  function onExit(event){
+    if(event.persisted) return
+    window.removeEventListener('pagehide',onExit)
+    cleanup()
+  }
+  window.addEventListener('pagehide',onExit)
+} catch(e) {
+  status.textContent = '載入失敗 · ' + (e?.message || '請檢查網路再重新整理')
+}
+</script></html>
