@@ -1,3 +1,4 @@
+import {mountImpactHud} from './ui/impactHud.mjs'
 import {createTargets,flightHits,occupied} from './logic/destruction.mjs'
 import {advance} from './core/state.mjs'
 import {normalizeMovement} from './utils/inputMath.mjs'
@@ -69,7 +70,7 @@ function mount(T,status,register){
   const level=document.createElement('button')
   level.type='button'
   level.style.cssText='position:fixed;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));padding:10px;color:white;background:#38255b;border:0;border-radius:15px;touch-action:manipulation'
-  let power=1, sweep, feedback=''
+  let power=1, sweep
   const label=()=>{level.textContent='測試 Lv.'+power}
   label()
   level.onclick=()=>{power=power%4+1; label(); level.blur()}
@@ -89,6 +90,10 @@ function mount(T,status,register){
   releases.push(()=>canvas.remove())
   const input=createController(normalizeMovement)
   releases.push(()=>input.dispose())
+  const impactRoot=document.createElement('div')
+  document.body.append(impactRoot)
+  releases.push(()=>impactRoot.remove())
+  releases.push(mountImpactHud(impactRoot,canvas))
   const controls=document.querySelector('#controls')
   let unmountControls=mountControls(controls,input)
   releases.push(()=>unmountControls())
@@ -185,7 +190,6 @@ function mount(T,status,register){
         phase=advance(phase,'hit')
         sweep=flightHits(targets)
         level.disabled=true
-        feedback=''
         dash=flight=0
       }
     } else if(phase==='flight'){
@@ -201,8 +205,6 @@ function mount(T,status,register){
         if(hit.destroyedNow) burst(model)
         model.visible=!hit.destroyedNow
         model.rotation.z=hit.hpAfter<hit.maxHp ? .07 : 0
-        feedback=hit.name+(hit.destroyedNow?' 破壞！':' '+hit.hpAfter+'/'+hit.maxHp)
-        if(hit.hpAfter===1 && power<hit.minLevel) feedback+=' 需 Lv.'+hit.minLevel
         canvas.dispatchEvent(new CustomEvent('lamb:impact',{bubbles:true,detail:{...hit,powerLevel:power}}))
       }
       dog.rotation.x=flight*Math.PI*2/1.4
@@ -226,7 +228,7 @@ function mount(T,status,register){
     arrow.textContent=exploring?'➤':''
     arrow.style.transform='rotate('+(Math.atan2(q.z-p.z,q.x-p.x)+yaw)+'rad)'
     status.textContent=exploring?'狗狗 '+p.distanceTo(q).toFixed(1)+' m · '+(dash?'衝刺中':'靠近後衝撞'):
-      phase==='flight'?'命中！'+(feedback||'狗狗飛行中'):'落地！'+(feedback||'準備下一次')
+      phase==='flight'?'命中！狗狗飛行中':'落地！準備下一次'
     for(const chip of chips){
       if(!chip.mesh.visible) continue
       chip.life-=dt
