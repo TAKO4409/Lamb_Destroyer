@@ -2,6 +2,7 @@ const transitions = {
   loading: { ready: 'explore', fail: 'error' },
   explore: { hit: 'flight' },
   flight: { landed: 'settle' },
+  settle: { practiceNext: 'explore' },
   cleared: { restart: 'explore' },
   error: { retry: 'loading' }
 }
