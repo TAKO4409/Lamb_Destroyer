@@ -25,7 +25,7 @@ function load(url){
   })
 }
 try {
-  const {start} = await import('./src/main.mjs')
+  const {start} = await import('./src/main.mjs?v=cam1')
   await load('https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js')
     .catch(()=>load('https://unpkg.com/three@0.160.0/build/three.min.js'))
   const cleanup=start(window.THREE,status)
