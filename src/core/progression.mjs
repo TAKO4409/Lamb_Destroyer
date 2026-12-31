@@ -1,7 +1,7 @@
-import {MAX_LEVELS,getEffects,getUpgradeCost,getReward,buyUpgrade} from '../logic/economy.mjs'
+import {MAX_LEVELS,getEffects,getUpgradeCost,settleReward,buyUpgrade} from '../logic/economy.mjs?v=ds007r2'
 
 const KEY='lamb.economy.v1'
-const labels={speed:'衝刺速度',force:'衝撞力道',power:'破壞力',income:'金幣收益'}
+const labels={speed:'衝刺速度',force:'衝撞力道',power:'破壞力',income:'破壞收益'}
 function format(key,e){
   switch(key){
     case 'speed': return e.dashSpeed.toFixed(1)+' m/s'
@@ -13,6 +13,7 @@ function format(key,e){
 
 export function createProgression(storage=()=>window.localStorage){
   let wallet={coins:0,levels:{speed:1,force:1,power:1,income:1}}
+  let carryMills=0
   let raw=null, warning='', notice='', reward=null, writable=false
   try{
     raw=storage().getItem(KEY)
@@ -20,6 +21,9 @@ export function createProgression(storage=()=>window.localStorage){
       const data=JSON.parse(raw)
       if(data?.version!==1 || !Number.isSafeInteger(data.coins) || data.coins<0) throw new Error()
       getEffects(data.levels)
+      const carry=data.carryMills===undefined ? 0 : data.carryMills
+      if(!Number.isInteger(carry) || carry<0 || carry>999) throw new Error()
+      carryMills=carry
       wallet={coins:data.coins,levels:data.levels}
     }
     writable=true
@@ -35,7 +39,7 @@ export function createProgression(storage=()=>window.localStorage){
         warning='其他分頁已更新存檔，本頁進度僅暫存。'
         return
       }
-      const next=JSON.stringify({version:1,...wallet})
+      const next=JSON.stringify({version:1,...wallet,carryMills})
       db.setItem(KEY,next)
       raw=next
       warning=''
@@ -71,7 +75,9 @@ export function createProgression(storage=()=>window.localStorage){
     },
     settle(result,incomeLevel){
       if(!result || result.rounds<=(reward?.round??0)) return
-      const earned=getReward(result.score,incomeLevel)
+      const payout=settleReward(result,incomeLevel,carryMills)
+      carryMills=payout.carryMills
+      const earned=payout.coins
       const coins=Math.min(earned,Number.MAX_SAFE_INTEGER-wallet.coins)
       wallet={...wallet,coins:wallet.coins+coins}
       reward={round:result.rounds,coins}

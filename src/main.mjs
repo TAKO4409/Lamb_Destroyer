@@ -1,5 +1,5 @@
 import {mountShop} from './ui/shop.mjs'
-import {createProgression} from './core/progression.mjs'
+import {createProgression} from './core/progression.mjs?v=ds007r2'
 import {mountScoreHud} from './ui/scoreHud.mjs'
 import {scoreRound} from './logic/scoreSystem.mjs'
 import {createRoundTracker} from './logic/roundTracker.mjs'

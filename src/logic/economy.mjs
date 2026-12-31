@@ -1,21 +1,24 @@
-// DS-006｜金幣與四項升級。每級加成以 Lv.1 為基準。
-// speed 上限 24.7 m/s，50 ms 前進 1.235 m。force 上限 1.36 倍。
-// 140、290 分逐回合入帳 18、37 枚。290 分包含破壞分。
-// power 共需 840 枚。若無加成、每輪純飛行 140 分，需 47 輪。
-// 首次價格依序 60、50、120、80，較高的 power 價格用來延後高分物件解鎖。
+// DS-007-R2: distance coins are capped and never receive the income bonus.
+const FLIGHT_DIVISOR = 40
+const FLIGHT_CAP = 3
+const FLIGHT_EPS = 1e-6
+const DESTROY_DIVISOR = 25
+const MILLS_PER_COIN = 1000
+const INCOME_STEP_MILLS = 30
+const INCOME_BASE_MILLS = 1000
 export const MAX_LEVELS = Object.freeze({
-  speed: 4, force: 4, power: 4, income: 4,
+  speed: 4, force: 4, power: 4, income: 10,
 })
 const KEYS = Object.freeze(['speed','force','power','income'])
 const COST_CONFIG = Object.freeze({
   speed: Object.freeze({base:60,growth:1.6}),
   force: Object.freeze({base:50,growth:1.6}),
   power: Object.freeze({base:120,growth:2.0}),
-  income: Object.freeze({base:80,growth:1.7}),
+  income: Object.freeze({base:60,growth:1.35}),
 })
 const SPEED_STEP = 0.1
 const FORCE_STEP = 0.12
-const INCOME_STEP = 0.25
+const INCOME_STEP = 0.03
 const BASE_DASH_SPEED = 19
 
 function isSafePositiveInt(value) {
@@ -53,15 +56,53 @@ export function getEffects(levels) {
   return {dashSpeed,distanceMultiplier,powerLevel,incomeMultiplier}
 }
 
-export function getReward(score,incomeLevel) {
-  if (!isSafeNonNegativeInt(score)) throw new RangeError('invalid score')
-  if (!isSafePositiveInt(incomeLevel) || incomeLevel > MAX_LEVELS.income) throw new RangeError('invalid incomeLevel')
-  if (score === 0) return 0
-  const baseCoins = Math.floor(score / 8) + 1
-  const multiplier = 1 + INCOME_STEP * (incomeLevel - 1)
-  const reward = Math.floor(baseCoins * multiplier)
-  if (!isSafeNonNegativeInt(reward)) throw new RangeError('reward overflow')
-  return reward
+function assertResult(result) {
+  if (!result || typeof result !== 'object' || Array.isArray(result) ||
+      !Object.prototype.hasOwnProperty.call(result,'distancePoints') ||
+      !Object.prototype.hasOwnProperty.call(result,'destructionPoints') ||
+      !Number.isFinite(result.distancePoints) || result.distancePoints < 0 ||
+      !isSafeNonNegativeInt(result.destructionPoints)) throw new RangeError('invalid round points')
+}
+
+function assertIncomeLevel(level) {
+  if (!isSafePositiveInt(level) || level > MAX_LEVELS.income) throw new RangeError('invalid income level')
+}
+
+export function settleReward(result, incomeLevel, carryMills = 0) {
+  assertResult(result)
+  assertIncomeLevel(incomeLevel)
+  if (!isSafeNonNegativeInt(carryMills) || carryMills >= MILLS_PER_COIN) {
+    throw new RangeError('carryMills must be a safe integer in [0, 999]')
+  }
+  const {distancePoints, destructionPoints} = result
+  const flightCoins = distancePoints <= 0 ? 0 :
+    Math.min(FLIGHT_CAP, Math.floor((distancePoints + FLIGHT_EPS) / FLIGHT_DIVISOR))
+  const destroyBase = Math.floor(destructionPoints / DESTROY_DIVISOR)
+  const incomeMills = INCOME_BASE_MILLS + INCOME_STEP_MILLS * (incomeLevel - 1)
+  const destroyMillsProduct = destroyBase * incomeMills
+  const totalMills = carryMills + destroyMillsProduct
+  let destroyCoins, newCarryMills
+  // A safe product can still cross MAX_SAFE_INTEGER when adding the saved carry.
+  if (!Number.isSafeInteger(totalMills)) {
+    const bigTotal = BigInt(carryMills) + BigInt(destroyBase) * BigInt(incomeMills)
+    const bigCoins = bigTotal / BigInt(MILLS_PER_COIN)
+    const bigCarry = bigTotal - bigCoins * BigInt(MILLS_PER_COIN)
+    if (bigCoins > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('reward overflow')
+    destroyCoins = Number(bigCoins)
+    newCarryMills = Number(bigCarry)
+  } else {
+    destroyCoins = Math.floor(totalMills / MILLS_PER_COIN)
+    newCarryMills = totalMills - destroyCoins * MILLS_PER_COIN
+  }
+  const coins = flightCoins + destroyCoins
+  if (!isSafeNonNegativeInt(coins) || !isSafeNonNegativeInt(newCarryMills) || newCarryMills>=1000) {
+    throw new RangeError('reward overflow')
+  }
+  return {coins,carryMills:newCarryMills,flightCoins,destroyCoins}
+}
+
+export function getReward(result,incomeLevel) {
+  return settleReward(result,incomeLevel,0).coins
 }
 
 export function getUpgradeCost(key,level) {
