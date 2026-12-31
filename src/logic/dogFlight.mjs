@@ -20,10 +20,40 @@ export function sampleFlight(launch, elapsed) {
   return {distance: launch.distance * u, height: launch.peak * (4 * u * (1-u))}
 }
 
+// DS-011. Ten upgrades cost 7,933 coins in total.
+export const MAX_DOG_HP_LEVEL = 11
+const DOG_HP_BASE = 100
+const DOG_HP_STEP = 10
+const DOG_HP_COST_BASE = 70
+const DOG_HP_COST_GROWTH = 1.5
+
+function assertDogHpLevel(level) {
+  if (!Number.isSafeInteger(level) || level < 1 || level > MAX_DOG_HP_LEVEL) {
+    throw new RangeError('Invalid dog HP level')
+  }
+}
+
+export function getMaxDogHp(level) {
+  assertDogHpLevel(level)
+  return DOG_HP_BASE + DOG_HP_STEP * (level - 1)
+}
+
+export function getDogHpCost(level) {
+  assertDogHpLevel(level)
+  if (level === MAX_DOG_HP_LEVEL) return null
+  const raw = DOG_HP_COST_BASE * Math.pow(DOG_HP_COST_GROWTH, level - 1)
+  const cost = Math.round(raw)
+  if (!Number.isSafeInteger(cost) || cost <= 0) throw new RangeError('dog hp cost overflow')
+  return cost
+}
+
 const IMPACT_COST = Object.freeze({crate:2, barrel:3, fence:5, rock:10, car:15, house:20})
 
-export function applyDogHit(hp, event) {
-  if (!Number.isInteger(hp) || hp < 0 || hp > 100 || !event || typeof event !== 'object') {
+export function applyDogHit(hp, event, maxHp = 100) {
+  if (!Number.isSafeInteger(maxHp) || maxHp < 100 || maxHp > 200 || maxHp % 10 !== 0) {
+    throw new RangeError('maxHp must be a multiple of 10 in [100, 200]')
+  }
+  if (!Number.isInteger(hp) || hp < 0 || hp > maxHp || !event || typeof event !== 'object') {
     throw new RangeError('Invalid HP or event')
   }
   let cost
