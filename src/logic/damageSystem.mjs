@@ -1,4 +1,4 @@
-// DS-010. Reference damage at 10 m/s: 300, 831, 2583 at levels 1, 10, 20.
+// DS-011. Reference damage at 10 m/s: 300, 831, 2583 at levels 1, 10, 20.
 // The 19 rounded prices total 51,165 coins. No minimum object level.
 export const MAX_POWER_LEVEL = 20
 
@@ -6,9 +6,9 @@ export const TARGET_HP = Object.freeze({
   crate: 300,
   barrel: 400,
   fence: 600,
-  rock: 1600,
-  car: 3200,
-  house: 6400,
+  rock: 1200,
+  car: 2200,
+  house: 4200,
 })
 
 const POWER_BASE_MULTIPLIER = 1.0

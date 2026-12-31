@@ -18,7 +18,7 @@ test('all six targets use the reviewed durability and reference hit counts',()=>
      }
      return hits
    })
-   assert.deepEqual(counts,[[1,2,2,6,11,22],[1,1,1,2,4,8],[1,1,1,1,2,3]][index])
+   assert.deepEqual(counts,[[1,2,2,4,8,14],[1,1,1,2,3,6],[1,1,1,1,1,2]][index])
  }
 })
 test('threshold and last HP',()=>{
