@@ -1,16 +1,16 @@
+import {MAX_POWER_LEVEL,getPowerCost,getPowerMultiplier} from './damageSystem.mjs?v=ds010'
 import {MAX_STAMINA_LEVEL,getMaxStamina,getStaminaCost} from './stamina.mjs'
 const DESTROY_DIVISOR = 25
 const MILLS_PER_COIN = 1000
 const INCOME_STEP_MILLS = 30
 const INCOME_BASE_MILLS = 1000
 export const MAX_LEVELS = Object.freeze({
-  speed: 4, force: 4, power: 4, income: 10, stamina: MAX_STAMINA_LEVEL,
+  speed: 4, force: 4, power: MAX_POWER_LEVEL, income: 10, stamina: MAX_STAMINA_LEVEL,
 })
 const KEYS = Object.freeze(['speed','force','power','income','stamina'])
 const COST_CONFIG = Object.freeze({
   speed: Object.freeze({base:60,growth:1.6}),
   force: Object.freeze({base:50,growth:1.6}),
-  power: Object.freeze({base:120,growth:2.0}),
   income: Object.freeze({base:60,growth:1.35}),
 })
 const SPEED_STEP = 0.1
@@ -50,7 +50,7 @@ export function getEffects(levels) {
   const distanceMultiplier = 1 + FORCE_STEP * (levels.force - 1)
   const powerLevel = levels.power
   const incomeMultiplier = 1 + INCOME_STEP * (levels.income - 1)
-  return {maxStamina:getMaxStamina(levels.stamina),dashSpeed,distanceMultiplier,powerLevel,incomeMultiplier}
+  return {powerMultiplier:getPowerMultiplier(powerLevel),maxStamina:getMaxStamina(levels.stamina),dashSpeed,distanceMultiplier,powerLevel,incomeMultiplier}
 }
 
 function assertResult(result) {
@@ -105,6 +105,7 @@ export function getUpgradeCost(key,level) {
   assertKey(key)
   if (!isSafePositiveInt(level) || level > MAX_LEVELS[key]) throw new RangeError('invalid level')
   if (level === MAX_LEVELS[key]) return null
+  if(key==='power') return getPowerCost(level)
   if(key==='stamina') return getStaminaCost(level)
   const {base,growth} = COST_CONFIG[key]
   const raw = base * Math.pow(growth,level - 1)

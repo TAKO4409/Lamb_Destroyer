@@ -1,6 +1,6 @@
 import {HALF_SIZE} from './mapConfig.mjs'
 const SPAWN_LIMIT=HALF_SIZE-6
-import {occupied} from './destruction.mjs?v=map1'
+import {occupied} from './destruction.mjs?v=ds010'
 
 export function findSpawn(sheep, targets, random=Math.random){
   function safe(x,z){

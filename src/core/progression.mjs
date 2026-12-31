@@ -1,4 +1,4 @@
-import {MAX_LEVELS,getEffects,getUpgradeCost,settleReward,buyUpgrade} from '../logic/economy.mjs?v=ds009'
+import {MAX_LEVELS,getEffects,getUpgradeCost,settleReward,buyUpgrade} from '../logic/economy.mjs?v=ds010'
 
 const KEY='lamb.economy.v1'
 const labels={speed:'衝刺速度',force:'衝撞力道',power:'破壞力',income:'破壞收益',stamina:'體力上限'}
@@ -6,7 +6,7 @@ function format(key,e){
   switch(key){
     case 'speed': return e.dashSpeed.toFixed(1)+' m/s'
     case 'force': return '距離 ×'+e.distanceMultiplier.toFixed(2)
-    case 'power': return 'Lv.'+e.powerLevel
+    case 'power': return '傷害 ×'+e.powerMultiplier.toFixed(2)
     case 'stamina': return e.maxStamina+' 點'
     case 'income': return '收益 ×'+e.incomeMultiplier.toFixed(2)
   }

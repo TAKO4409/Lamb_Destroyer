@@ -1,24 +1,25 @@
 import {HALF_SIZE} from './mapConfig.mjs'
 import {generateLayout} from './mapLayout.mjs'
 import {PHYSICS,reflectVelocity,beginSlide,stepSlide} from './dogPhysics.mjs'
-import {resolveDamage} from './damageSystem.mjs'
+import {resolveDamage,TARGET_HP} from './damageSystem.mjs?v=ds010'
 
 // Horizontal half extents, full height. Dog position is at its feet.
 const types = {
-  crate: ['木箱',10,1,.7,.7,1.4],
-  barrel:['木桶',15,1,.6,.6,1.5],
-  fence: ['柵欄',25,1,1.8,.2,1.4],
-  rock:  ['岩石',50,1,1.4,1.2,2.1],
-  car:   ['汽車',100,1,2,1,1.7],
-  house: ['房屋',200,1,2.4,2,4.8]
+  crate: ['木箱',.7,.7,1.4],
+  barrel:['木桶',.6,.6,1.5],
+  fence: ['柵欄',1.8,.2,1.4],
+  rock:  ['岩石',1.4,1.2,2.1],
+  car:   ['汽車',2,1,1.7],
+  house: ['房屋',2.4,2,4.8]
 }
 
-const extents=Object.fromEntries(Object.entries(types).map(([kind,[,,,w,d]])=>[kind,{w,d}]))
+const extents=Object.fromEntries(Object.entries(types).map(([kind,[,w,d]])=>[kind,{w,d}]))
 
 export function createTargets(seed){
   return generateLayout({seed,halfSize:HALF_SIZE,extents}).map(({kind,x,z},id)=>{
-    const [name,hp,minLevel,w,d,h]=types[kind]
-    return {id,kind,name,hp,maxHp:hp,minLevel,w,d,h,x,z}
+    const [name,w,d,h]=types[kind]
+    const hp=TARGET_HP[kind]
+    return {id,kind,name,hp,maxHp:hp,w,d,h,x,z}
   })
 }
 
@@ -65,10 +66,10 @@ export function flightHits(targets){
     contacts.sort((left,right)=>left.time-right.time)
     const hits=[]
     for(const {t,time,face,sign} of contacts){
-      const result=resolveDamage({hp:t.hp,minLevel:t.minLevel,powerLevel,speed:speedAt ? speedAt(time) : speed})
+      const result=resolveDamage({hp:t.hp,powerLevel,speed:speedAt ? speedAt(time) : speed})
       t.hp=result.hpAfter
       touching.add(t.id)
-      hits.push({...result,time,face,sign,id:t.id,name:t.name,minLevel:t.minLevel,maxHp:t.maxHp})
+      hits.push({...result,time,face,sign,id:t.id,name:t.name,maxHp:t.maxHp})
       if(!result.destroyedNow) break
     }
     return hits

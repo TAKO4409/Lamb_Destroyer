@@ -1,16 +1,16 @@
 import {canStartRun,getMaxStamina,getRamCost,stepStamina,spendRam} from './logic/stamina.mjs'
 import {HALF_SIZE} from './logic/mapConfig.mjs'
 import {mountShop} from './ui/shop.mjs'
-import {createProgression} from './core/progression.mjs?v=ds009'
+import {createProgression} from './core/progression.mjs?v=ds010'
 import {mountScoreHud} from './ui/scoreHud.mjs'
 import {scoreRound} from './logic/scoreSystem.mjs'
 import {createRoundTracker} from './logic/roundTracker.mjs'
 import {mountDogHud} from './ui/dogHud.mjs'
 import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs'
 import {createFollowCamera} from './camera.mjs'
-import {findSpawn,safeLanding} from './logic/spawn.mjs?v=map1'
+import {findSpawn,safeLanding} from './logic/spawn.mjs?v=ds010'
 import {mountImpactHud} from './ui/impactHud.mjs'
-import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=ds009'
+import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=ds010'
 import {advance} from './core/state.mjs'
 import {normalizeMovement} from './utils/inputMath.mjs'
 import {createController} from './input/controller.mjs?v=ds009'
@@ -148,7 +148,7 @@ function mount(T,status,register){
   releases.push(()=>impactRoot.remove())
   releases.push(mountImpactHud(impactRoot,canvas))
   const controls=document.querySelector('#controls')
-  let unmountControls=mountControls(controls,input)
+  let unmountControls=mountControls(controls,input,canvas)
   releases.push(()=>unmountControls())
   const arrow=document.querySelector('#arrow')
   const p=sheep.position, q=dog.position
@@ -221,7 +221,7 @@ function mount(T,status,register){
       if(!shopping) return
       shopping=false
       reset()
-      if(!lost) unmountControls=mountControls(controls,input)
+      if(!lost) unmountControls=mountControls(controls,input,canvas)
       shop.update(progression.view(false))
       canvas.focus({preventScroll:true})
     },
@@ -243,7 +243,7 @@ function mount(T,status,register){
   }
   function onRestored(){
     if(!lost || stopped) return
-    if(!shopping) unmountControls=mountControls(controls,input)
+    if(!shopping) unmountControls=mountControls(controls,input,canvas)
     lost=false
     reset()
     frameId=requestAnimationFrame(frame)
@@ -263,6 +263,16 @@ function mount(T,status,register){
   })
   const direction=new T.Vector3(0,0,-1), focus=p.clone()
   const bound=n=>Math.max(-HALF_SIZE,Math.min(HALF_SIZE,n))
+  // Project a world-space anchor above the dog, independent of its tumble.
+  const anchor=new T.Vector3()
+  function updateDogAnchor(){
+    camera.updateMatrixWorld()
+    anchor.set(q.x,q.y+1.85,q.z).project(camera)
+    const visible=Math.abs(anchor.x)<=1 && Math.abs(anchor.y)<=1 && Math.abs(anchor.z)<=1
+    canvas.dispatchEvent(new CustomEvent('lamb:dogAnchor',{detail:{
+      visible,x:visible?(anchor.x+1)*innerWidth/2:0,y:visible?(1-anchor.y)*innerHeight/2:0
+    }}))
+  }
   function land(){
     hp=applyDogHit(hp,{type:'land'}).hpAfter
     dog.rotation.x=0
@@ -375,6 +385,7 @@ function mount(T,status,register){
     marker.position.set(q.x,2.2+.12*Math.sin(now*.005),q.z)
     focus.lerp(exploring?p:q,1-Math.exp(-9*dt))
     follow.update(focus,exploring?p:q,yaw,dt)
+    updateDogAnchor()
     arrow.textContent=exploring?'➤':''
     arrow.style.transform='rotate('+(Math.atan2(q.z-p.z,q.x-p.x)+yaw)+'rad)'
     status.textContent=noSpace?'找不到安全位置':exploring?'狗狗 '+p.distanceTo(q).toFixed(1)+' m · '+(dash?'衝刺中':'靠近後衝撞'):
