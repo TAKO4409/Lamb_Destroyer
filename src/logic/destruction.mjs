@@ -82,32 +82,42 @@ export function createFlightMotion(targets,direction,launch,recordDistance=()=>{
   const sweep=flightHits(targets)
   const speed=launch.distance/launch.duration
   const velocity={x:direction.x*speed,z:direction.z*speed}
-  const bound=n=>Math.max(-22,Math.min(22,n))
-  return function advance(position,height,dt,power){
+  const axes=['x','z']
+  return function advance(position,height,dt,power,scale=1,grounded=false){
     let remaining=dt
     const hits=[]
-    // Consume the unused fraction of each step along the reflected trajectory.
-    // Cap iterations for wedged corner contacts, never skip through a wall.
     for(let pass=0;pass<6 && remaining>1e-9;pass++){
-      const end={x:bound(position.x+velocity.x*remaining),
-                 z:bound(position.z+velocity.z*remaining),y:height}
-      const metres=Math.hypot(end.x-position.x,end.z-position.z)
-      const events=sweep(position,end,remaining,power)
+      // Sweep only up to the first wall. A corner can reflect both axes.
+      const vx=velocity.x*scale, vz=velocity.z*scale
+      const wallTime=(x,v)=>v ? Math.max(0,(Math.sign(v)*22-x)/v) : Infinity
+      const tx=wallTime(position.x,vx), tz=wallTime(position.z,vz)
+      const span=Math.min(remaining,tx,tz)
+      const wallX=tx<=span+1e-10, wallZ=tz<=span+1e-10
+      const end={
+        x:wallX?Math.sign(vx)*22:position.x+vx*span,
+        z:wallZ?Math.sign(vz)*22:position.z+vz*span,
+        y:position.y+(height-position.y)*span/remaining
+      }
+      const events=sweep(position,end,span,power)
       hits.push(...events)
       const last=events[events.length-1]
-      if(!last || last.destroyedNow){
-        recordDistance(metres)
+      const blocked=last && !last.destroyedNow
+      const fraction=blocked ? last.time : 1
+      if(!grounded) recordDistance(Math.hypot(end.x-position.x,end.z-position.z)*fraction)
+      remaining-=span*fraction
+      if(blocked){
+        for(const k of ['x','y','z']) position[k]+=(end[k]-position[k])*fraction
+        const axis=last.face
+        if(!axes.includes(axis)) break
+        position[axis]+=last.sign*.001
+        velocity[axis]*=-.5
+        velocity[axis==='x'?'z':'x']*=.9
+      } else {
         Object.assign(position,end)
-        break
+        if(!wallX && !wallZ) break
+        velocity.x*=wallX ? -.6 : .9
+        velocity.z*=wallZ ? -.6 : .9
       }
-      recordDistance(metres*last.time)
-      for(const k of ['x','y','z']) position[k]+=(end[k]-position[k])*last.time
-      const axis=last.face
-      if(axis!=='x' && axis!=='z') break
-      position[axis]+=last.sign*.001
-      velocity[axis]*=-.5
-      velocity[axis==='x'?'z':'x']*=.9
-      remaining*=1-last.time
     }
     position.y=height
     return hits
