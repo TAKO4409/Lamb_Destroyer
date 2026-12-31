@@ -6,7 +6,7 @@ import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs'
 import {createFollowCamera} from './camera.mjs'
 import {findSpawn,safeLanding} from './logic/spawn.mjs?v=2f004b33'
 import {mountImpactHud} from './ui/impactHud.mjs'
-import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=rebound2'
+import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=ds005'
 import {advance} from './core/state.mjs'
 import {normalizeMovement} from './utils/inputMath.mjs'
 import {createController} from './input/controller.mjs?v=2f004b33'
@@ -139,8 +139,6 @@ function mount(T,status,register){
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
     if(e.pointerId===drag) drag=null
   }
-  const slideDuration=.32
-  let slide=0
   let hp=100, charge=0, launch
   let lastHud=''
   function updateHud(){
@@ -240,22 +238,15 @@ function mount(T,status,register){
         round=tracker.begin()
         moveDog=createFlightMotion(targets,direction,launch,round.recordDistance)
         level.disabled=true
-        dash=flight=slide=0
+        dash=flight=0
       }
     } else if(phase==='flight'){
       const grounded=flight>=launch.duration
-      let step, height=0, scale=1
-      if(grounded){
-        step=Math.min(slideDuration-slide,dt)
-        // Average linear deceleration over this frame, preserving the last bounce.
-        scale=.65*Math.max(0,1-(slide+step/2)/slideDuration)
-        slide=Math.min(slideDuration,slide+step)
-      } else {
-        step=Math.min(launch.duration-flight,dt)
-        flight=Math.min(launch.duration,flight+step)
-        height=sampleFlight(launch,flight).height
-      }
-      for(const hit of moveDog(q,height,step,power,scale,grounded)){
+      const step=grounded ? dt : Math.min(launch.duration-flight,dt)
+      if(!grounded) flight=Math.min(launch.duration,flight+step)
+      const height=grounded ? 0 : sampleFlight(launch,flight).height
+      const hits=moveDog(q,height,step,power,1,grounded)
+      for(const hit of hits){
         round.recordHit(hit)
         hp=applyDogHit(hp,{type:'impact',kind:targets[hit.id].kind}).hpAfter
         const model=models[hit.id]
@@ -267,7 +258,7 @@ function mount(T,status,register){
       }
       dog.rotation.x=flight*Math.PI*2/launch.duration
       if(grounded) dog.rotation.x=0
-      if(slide>=slideDuration) land()
+      if(grounded && moveDog.stopped) land()
     } else if(phase==='settle' && !noSpace && (wait-=dt)<=0){
       level.disabled=false
       const spawn=hp===0 ? findSpawn(p,targets) : safeLanding(q,targets)

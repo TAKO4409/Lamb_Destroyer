@@ -1,3 +1,4 @@
+import {PHYSICS,reflectVelocity,beginSlide,stepSlide} from './dogPhysics.mjs'
 import {resolveDamage} from './damageSystem.mjs'
 
 // Horizontal half extents, full height. Dog position is at its feet.
@@ -51,7 +52,7 @@ function entry(t,a,b){
 
 export function flightHits(targets){
   const touching=new Set()
-  return function sweep(a,b,dt,powerLevel){
+  return function sweep(a,b,dt,powerLevel,speedAt){
     if(dt<=0) return []
     const speed=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z)/dt
     const contacts=[]
@@ -65,7 +66,7 @@ export function flightHits(targets){
     contacts.sort((left,right)=>left.time-right.time)
     const hits=[]
     for(const {t,time,face,sign} of contacts){
-      const result=resolveDamage({hp:t.hp,minLevel:t.minLevel,powerLevel,speed})
+      const result=resolveDamage({hp:t.hp,minLevel:t.minLevel,powerLevel,speed:speedAt ? speedAt(time) : speed})
       t.hp=result.hpAfter
       touching.add(t.id)
       hits.push({...result,time,face,sign,id:t.id,name:t.name,minLevel:t.minLevel,maxHp:t.maxHp})
@@ -81,14 +82,34 @@ export function flightHits(targets){
 export function createFlightMotion(targets,direction,launch,recordDistance=()=>{}){
   const sweep=flightHits(targets)
   const speed=launch.distance/launch.duration
-  const velocity={x:direction.x*speed,z:direction.z*speed}
+  let sliding=false
+  let velocity={x:direction.x*speed,z:direction.z*speed}
   const axes=['x','z']
-  return function advance(position,height,dt,power,scale=1,grounded=false){
+  // Contact fractions describe distance, not elapsed time under friction.
+  function sampleContact(full,fraction){
+    if(fraction>=1) return full
+    const target=Math.hypot(full.dx,full.dz)*fraction
+    let lo=0, hi=full.elapsed
+    for(let i=0;i<36;i++){
+      const mid=(lo+hi)/2
+      const point=stepSlide(velocity,mid,PHYSICS.groundDeceleration)
+      if(Math.hypot(point.dx,point.dz)<target) lo=mid
+      else hi=mid
+    }
+    return stepSlide(velocity,lo,PHYSICS.groundDeceleration)
+  }
+  function advance(position,height,dt,power,scale=1,grounded=false){
+    if(grounded && !sliding){
+      velocity=beginSlide(velocity,PHYSICS.landingRetention)
+      sliding=true
+    }
     let remaining=dt
     const hits=[]
     for(let pass=0;pass<6 && remaining>1e-9;pass++){
       // Sweep only up to the first wall. A corner can reflect both axes.
-      const vx=velocity.x*scale, vz=velocity.z*scale
+      const slide=grounded && stepSlide(velocity,remaining,PHYSICS.groundDeceleration)
+      const vx=slide ? slide.dx/remaining : velocity.x*scale
+      const vz=slide ? slide.dz/remaining : velocity.z*scale
       const wallTime=(x,v)=>v ? Math.max(0,(Math.sign(v)*22-x)/v) : Infinity
       const tx=wallTime(position.x,vx), tz=wallTime(position.z,vz)
       const span=Math.min(remaining,tx,tz)
@@ -98,28 +119,38 @@ export function createFlightMotion(targets,direction,launch,recordDistance=()=>{
         z:wallZ?Math.sign(vz)*22:position.z+vz*span,
         y:position.y+(height-position.y)*span/remaining
       }
-      const events=sweep(position,end,span,power)
+      const proportion=span/remaining
+      const speedAt=slide ? fraction=>{
+        const contact=sampleContact(slide,proportion*fraction)
+        return Math.hypot(contact.vx,contact.vz)
+      } : null
+      const events=sweep(position,end,span,power,speedAt)
       hits.push(...events)
       const last=events[events.length-1]
       const blocked=last && !last.destroyedNow
       const fraction=blocked ? last.time : 1
       if(!grounded) recordDistance(Math.hypot(end.x-position.x,end.z-position.z)*fraction)
-      remaining-=span*fraction
+      if(slide){
+        const point=sampleContact(slide,proportion*fraction)
+        velocity={x:point.vx,z:point.vz}
+        remaining-=point.elapsed
+      } else remaining-=span*fraction
       if(blocked){
         for(const k of ['x','y','z']) position[k]+=(end[k]-position[k])*fraction
         const axis=last.face
         if(!axes.includes(axis)) break
         position[axis]+=last.sign*.001
-        velocity[axis]*=-.5
-        velocity[axis==='x'?'z':'x']*=.9
+        velocity=reflectVelocity(velocity,[axis],PHYSICS.objectRestitution,PHYSICS.tangentRetention)
       } else {
         Object.assign(position,end)
         if(!wallX && !wallZ) break
-        velocity.x*=wallX ? -.6 : .9
-        velocity.z*=wallZ ? -.6 : .9
+        const normals=wallX && wallZ ? axes : [wallX?'x':'z']
+        velocity=reflectVelocity(velocity,normals,PHYSICS.wallRestitution,PHYSICS.tangentRetention)
       }
     }
+    advance.stopped=grounded && velocity.x===0 && velocity.z===0
     position.y=height
     return hits
   }
+  return advance
 }
