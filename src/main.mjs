@@ -63,17 +63,42 @@ function mount(T,status,register){
     return {mesh,v:new T.Vector3(),life:0}
   })
   let cursor=0
-  function burst(model){
-    for(let k=0;k<8;k++){
+  function burst(model,origin=model.position,count=8){
+    for(let k=0;k<count;k++){
       const chip=chips[cursor++%chips.length]
       const angle=k*Math.PI/4
       chip.mesh.material=model.children[k%model.children.length].material
-      chip.mesh.position.copy(model.position)
+      chip.mesh.position.copy(origin)
       chip.mesh.position.y=.8
       chip.mesh.scale.set(.17,.12,.3)
       chip.mesh.visible=true
       chip.v.set(3*Math.cos(angle),2+k%3,3*Math.sin(angle))
       chip.life=.68
+    }
+  }
+  // Visual effects only. Keep collision boxes and root positions fixed.
+  const shake=new Map()
+  const amplitude={crate:.045,barrel:.045,fence:.018,car:.012}
+  function showImpact(hit,contact){
+    const model=models[hit.id]
+    const kind=targets[hit.id].kind
+    shake.delete(model)
+    model.rotation.z=0
+    model.visible=!hit.destroyedNow
+    if(hit.destroyedNow) burst(model)
+    else if(kind==='house') burst(model,contact,3)
+    else if(amplitude[kind]) shake.set(model,{age:0,amount:amplitude[kind]})
+  }
+  function updateShake(dt){
+    for(const [model,effect] of shake){
+      effect.age+=dt
+      const t=effect.age/.18
+      if(t>=1){
+        model.rotation.z=0
+        shake.delete(model)
+      } else {
+        model.rotation.z=effect.amount*Math.sin(4*Math.PI*t)*(1-t)
+      }
     }
   }
   const level=document.createElement('button')
@@ -249,11 +274,7 @@ function mount(T,status,register){
       for(const hit of hits){
         round.recordHit(hit)
         hp=applyDogHit(hp,{type:'impact',kind:targets[hit.id].kind}).hpAfter
-        const model=models[hit.id]
-        if(hit.destroyedNow) burst(model)
-
-        model.visible=!hit.destroyedNow
-        model.rotation.z=hit.hpAfter<hit.maxHp ? .07 : 0
+        showImpact(hit,q)
         canvas.dispatchEvent(new CustomEvent('lamb:impact',{bubbles:true,detail:{...hit,powerLevel:power}}))
       }
       dog.rotation.x=flight*Math.PI*2/launch.duration
@@ -284,6 +305,7 @@ function mount(T,status,register){
     arrow.style.transform='rotate('+(Math.atan2(q.z-p.z,q.x-p.x)+yaw)+'rad)'
     status.textContent=noSpace?'找不到安全位置':exploring?'狗狗 '+p.distanceTo(q).toFixed(1)+' m · '+(dash?'衝刺中':'靠近後衝撞'):
       phase==='flight'?(flight>=launch.duration?'落地滑行中':'命中！狗狗飛行中'):'落地！準備下一次'
+    updateShake(dt)
     for(const chip of chips){
       if(!chip.mesh.visible) continue
       chip.life-=dt
