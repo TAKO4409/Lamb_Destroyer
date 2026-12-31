@@ -1,20 +1,20 @@
 import {canStartRun,getMaxStamina,getRamCost,stepStamina,spendRam} from './logic/stamina.mjs'
 import {HALF_SIZE} from './logic/mapConfig.mjs'
-import {mountShop} from './ui/shop.mjs'
+import {mountShop} from './ui/shop.mjs?v=cl006'
 import {createProgression} from './core/progression.mjs?v=ds010'
 import {mountScoreHud} from './ui/scoreHud.mjs'
 import {scoreRound} from './logic/scoreSystem.mjs'
 import {createRoundTracker} from './logic/roundTracker.mjs'
-import {mountDogHud} from './ui/dogHud.mjs'
+import {mountDogHud} from './ui/dogHud.mjs?v=cl006'
 import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs'
 import {createFollowCamera} from './camera.mjs'
 import {findSpawn,safeLanding} from './logic/spawn.mjs?v=ds010'
-import {mountImpactHud} from './ui/impactHud.mjs'
+import {mountImpactHud} from './ui/impactHud.mjs?v=cl006'
 import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=ds010'
 import {advance} from './core/state.mjs'
 import {normalizeMovement} from './utils/inputMath.mjs'
 import {createController} from './input/controller.mjs?v=ds009'
-import {mountControls} from './ui/controls.mjs?v=2f004b33'
+import {mountControls} from './ui/controls.mjs?v=cl006'
 import {pasture} from './scene.mjs?v=map1'
 
 let activeCleanup = null
@@ -381,7 +381,7 @@ function mount(T,status,register){
     staminaHud()
     const exploring=phase==='explore'
     shadow.position.set(q.x,.025,q.z)
-    marker.visible=exploring
+    marker.visible=false // Floating HP replaces the overhead cone. Keep directional HUD.
     marker.position.set(q.x,2.2+.12*Math.sin(now*.005),q.z)
     focus.lerp(exploring?p:q,1-Math.exp(-9*dt))
     follow.update(focus,exploring?p:q,yaw,dt)

@@ -1,5 +1,5 @@
-// CL-005
-const KEYS=['speed','force','power','income']
+// src/ui/shop.mjs
+const KEYS=['speed','force','power','income','stamina']
 const mounted=new WeakMap()
 const shownRounds=new WeakMap()
 const CSS=`.cl005,.cl005 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
@@ -109,7 +109,7 @@ export function mountShop(root,initial,actions){
   function showReward(reward){
     if(!reward || reward.round<=(shownRounds.get(root)??0)) return
     shownRounds.set(root,reward.round)
-    if(state.open) return
+    if(state.open || !(reward.coins>0)) return
     hideReward()
     rewardToast.textContent='第 '+reward.round+' 回合 金幣 +'+reward.coins
     rewardToast.hidden=false

@@ -1,3 +1,4 @@
+// src/ui/impactHud.mjs
 const LIFETIME = 1500
 const LIMIT = 2
 
@@ -5,15 +6,22 @@ const CSS = `
 .cl002,.cl002 *{box-sizing:border-box;pointer-events:none;-webkit-user-select:none;user-select:none}
 .cl002{position:fixed;z-index:2;top:calc(62px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));width:min(240px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));display:flex;flex-direction:column;gap:8px;font:600 13px/18px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#fff}
 .cl002 .cl002-card{padding:7px 12px;background:#20193de6;border:1px solid #ffda6399;border-radius:12px}
-.cl002 .cl002-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.cl002 .cl002-name{font-size:15px}
+.cl002 .cl002-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums}
+.cl002 .cl002-row>*{white-space:nowrap}
+.cl002 .cl002-name{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:15px}
 .cl002 .cl002-gold{color:#ffda63}
 .cl002 .cl002-track{height:6px;margin:4px 0;overflow:hidden;background:#ffffff33;border-radius:3px}
 .cl002 .cl002-fill{height:100%;background:#ffda63}
-@media(orientation:landscape) and (max-height:350px){
+@media(orientation:landscape) and (max-height:400px){
   .cl002{top:calc(52px + env(safe-area-inset-top,0px));gap:4px;line-height:15px}
   .cl002 .cl002-card{padding:3px 10px}
   .cl002 .cl002-track{margin:2px 0;height:4px}
+}
+@media(orientation:landscape) and (max-height:350px){
+  .cl002{top:calc(54px + env(safe-area-inset-top,0px));width:210px;line-height:14px;font-size:12px}
+  .cl002 .cl002-card{padding:1px 9px}
+  .cl002 .cl002-track{margin:1px 0}
+  .cl002 .cl002-name{font-size:13px}
 }
 `
 
@@ -57,14 +65,13 @@ export function mountImpactHud(root, canvas) {
   }
 
   function onImpact(event) {
-    const {name, damage, hpAfter, maxHp, minLevel, powerLevel, destroyedNow} = event.detail ?? {}
+    const {name, damage, hpAfter, maxHp, destroyedNow} = event.detail ?? {}
     if (![damage, hpAfter, maxHp].every(Number.isFinite) || maxHp <= 0) return
 
     while (cards.size >= LIMIT) remove(cards.keys().next().value)
 
     const hp = Math.max(0, Math.min(maxHp, hpAfter))
-    const blocked = !destroyedNow && hp === 1 && powerLevel < minLevel
-    const result = destroyedNow ? '已摧毀' : blocked ? `需要破壞力 Lv.${minLevel}` : ''
+    const result = destroyedNow ? '已摧毀' : ''
 
     const track = element('cl002-track')
     const fill = element('cl002-fill')
