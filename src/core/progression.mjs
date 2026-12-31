@@ -1,0 +1,81 @@
+import {MAX_LEVELS,getEffects,getUpgradeCost,getReward,buyUpgrade} from '../logic/economy.mjs'
+
+const KEY='lamb.economy.v1'
+const labels={speed:'衝刺速度',force:'衝撞力道',power:'破壞力',income:'金幣收益'}
+function format(key,e){
+  switch(key){
+    case 'speed': return e.dashSpeed.toFixed(1)+' m/s'
+    case 'force': return '距離 ×'+e.distanceMultiplier.toFixed(2)
+    case 'power': return 'Lv.'+e.powerLevel
+    case 'income': return '收益 ×'+e.incomeMultiplier.toFixed(2)
+  }
+}
+
+export function createProgression(storage=()=>window.localStorage){
+  let wallet={coins:0,levels:{speed:1,force:1,power:1,income:1}}
+  let raw=null, warning='', notice='', reward=null, writable=false
+  try{
+    raw=storage().getItem(KEY)
+    if(raw!==null){
+      const data=JSON.parse(raw)
+      if(data?.version!==1 || !Number.isSafeInteger(data.coins) || data.coins<0) throw new Error()
+      getEffects(data.levels)
+      wallet={coins:data.coins,levels:data.levels}
+    }
+    writable=true
+  }catch{
+    warning='無法讀取存檔，本次進度僅暫存，原檔保留。'
+  }
+  function save(){
+    if(!writable) return
+    try{
+      const db=storage()
+      if(db.getItem(KEY)!==raw){
+        writable=false
+        warning='其他分頁已更新存檔，本頁進度僅暫存。'
+        return
+      }
+      const next=JSON.stringify({version:1,...wallet})
+      db.setItem(KEY,next)
+      raw=next
+      warning=''
+    }catch{
+      warning='無法儲存，重新整理可能遺失進度。'
+    }
+  }
+  return {
+    snapshot(){
+      return {...getEffects(wallet.levels),incomeLevel:wallet.levels.income}
+    },
+    view(open){
+      const {levels,coins}=wallet
+      const effects=getEffects(levels)
+      const items=Object.keys(labels).map(key=>{
+        const level=levels[key], cost=getUpgradeCost(key,level)
+        return {key,label:labels[key],level,maxLevel:MAX_LEVELS[key],cost,
+          current:format(key,effects),affordable:cost!==null && coins>=cost,
+          next:cost===null?null:format(key,getEffects({...levels,[key]:level+1}))}
+      })
+      return {open,coins,items,notice:[warning,open?notice:''].filter(Boolean).join(' '),reward}
+    },
+    clearNotice(){notice=''},
+    buy(key){
+      const result=buyUpgrade(wallet,key)
+      if(!result.ok){
+        notice=result.reason==='MAX_LEVEL'?'已滿級':'金幣不足'
+        return
+      }
+      wallet=result.wallet
+      notice=labels[key]+'升至 Lv.'+wallet.levels[key]+'，下次衝刺生效。'
+      save()
+    },
+    settle(result,incomeLevel){
+      if(!result || result.rounds<=(reward?.round??0)) return
+      const earned=getReward(result.score,incomeLevel)
+      const coins=Math.min(earned,Number.MAX_SAFE_INTEGER-wallet.coins)
+      wallet={...wallet,coins:wallet.coins+coins}
+      reward={round:result.rounds,coins}
+      save()
+    }
+  }
+}
