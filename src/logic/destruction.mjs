@@ -8,9 +8,9 @@ const types = {
   crate: ['木箱',10,1,.7,.7,1.4],
   barrel:['木桶',15,1,.6,.6,1.5],
   fence: ['柵欄',25,1,1.8,.2,1.4],
-  rock:  ['岩石',50,2,1.4,1.2,2.1],
-  car:   ['汽車',100,3,2,1,1.7],
-  house: ['房屋',200,4,2.4,2,4.8]
+  rock:  ['岩石',50,1,1.4,1.2,2.1],
+  car:   ['汽車',100,1,2,1,1.7],
+  house: ['房屋',200,1,2.4,2,4.8]
 }
 
 const extents=Object.fromEntries(Object.entries(types).map(([kind,[,,,w,d]])=>[kind,{w,d}]))

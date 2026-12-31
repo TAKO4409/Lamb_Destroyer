@@ -1,6 +1,7 @@
+import {canStartRun,getMaxStamina,getRamCost,stepStamina,spendRam} from './logic/stamina.mjs'
 import {HALF_SIZE} from './logic/mapConfig.mjs'
 import {mountShop} from './ui/shop.mjs'
-import {createProgression} from './core/progression.mjs?v=ds007r2'
+import {createProgression} from './core/progression.mjs?v=ds009'
 import {mountScoreHud} from './ui/scoreHud.mjs'
 import {scoreRound} from './logic/scoreSystem.mjs'
 import {createRoundTracker} from './logic/roundTracker.mjs'
@@ -9,10 +10,10 @@ import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs'
 import {createFollowCamera} from './camera.mjs'
 import {findSpawn,safeLanding} from './logic/spawn.mjs?v=map1'
 import {mountImpactHud} from './ui/impactHud.mjs'
-import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=map1'
+import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=ds009'
 import {advance} from './core/state.mjs'
 import {normalizeMovement} from './utils/inputMath.mjs'
-import {createController} from './input/controller.mjs?v=2f004b33'
+import {createController} from './input/controller.mjs?v=ds009'
 import {mountControls} from './ui/controls.mjs?v=2f004b33'
 import {pasture} from './scene.mjs?v=map1'
 
@@ -170,6 +171,15 @@ function mount(T,status,register){
     if(e.pointerId===drag) drag=null
   }
   let hp=100, charge=0, launch
+  let stamina={current:getMaxStamina(progression.staminaLevel),running:false}
+  function staminaHud(denied=''){
+    const level=progression.staminaLevel
+    const cost=getRamCost(input.charging?input.charge:0)
+    canvas.dispatchEvent(new CustomEvent('lamb:stamina',{detail:{
+      ...stamina,max:getMaxStamina(level),canRun:canStartRun(stamina.current,level),
+      cost,canRam:stamina.current>=cost,denied,phase
+    }}))
+  }
   let lastHud=''
   function updateHud(){
     const charging=phase==='explore' && !dash && input.charging
@@ -277,21 +287,35 @@ function mount(T,status,register){
     previous=now
     const a=input.read(), c=Math.cos(yaw), s=Math.sin(yaw)
     if(phase!=='explore' || dash) input.cancelCharge()
+    if(phase==='flight'||phase==='settle'){
+      stamina=stepStamina({...stamina,level:progression.staminaLevel,dt,moving:false,phase})
+    }
     if(phase==='explore'){
       const strength=Math.hypot(a.x,a.y)
       if(!dash && strength){
         direction.set(a.x*c+a.y*s,0,a.y*c-a.x*s).normalize()
         sheep.rotation.y=Math.atan2(-direction.x,-direction.z)
       }
+      if(a.toggleRun && !dash){
+        if(stamina.running) stamina.running=false
+        else if(canStartRun(stamina.current,progression.staminaLevel)) stamina.running=true
+        else staminaHud('run')
+      }
       if(a.ram && !dash){
-        effects=progression.snapshot()
-        power=effects.powerLevel
-        charge=input.charge
-        dash=.36
+        const payment=spendRam({current:stamina.current,level:progression.staminaLevel,charge:input.charge})
+        if(!payment.ok) staminaHud('ram')
+        else {
+          stamina.current=payment.current
+          if(!stamina.current) stamina.running=false
+          effects=progression.snapshot()
+          power=effects.powerLevel
+          charge=input.charge
+          dash=.36
+        }
       }
       const moving=dash>0
       const oldX=p.x, oldZ=p.z
-      p.addScaledVector(direction,moving?effects.dashSpeed*Math.min(dt,dash):dt*strength*(a.sprint?10:6))
+      p.addScaledVector(direction,moving?effects.dashSpeed*Math.min(dt,dash):dt*strength*(stamina.running && !input.charging?10:6))
       p.x=bound(p.x)
       p.z=bound(p.z)
       // Slide along solid props without allowing sheep damage.
@@ -300,6 +324,8 @@ function mount(T,status,register){
       if(targets.some(t=>occupied(t,p,.48))) p.x=oldX
       p.z=intendedZ
       if(targets.some(t=>occupied(t,p,.48))) p.z=oldZ
+      stamina=stepStamina({...stamina,level:progression.staminaLevel,dt,
+        moving:p.x!==oldX || p.z!==oldZ,phase:moving?'dash':input.charging?'charge':'explore'})
       dash=Math.max(0,dash-dt)
       // A second ram may begin less than one frame away from the stopped dog.
       if(moving && p.distanceTo(q)<1.55 && (q.x-oldX)*direction.x+(q.z-oldZ)*direction.z>=0){
@@ -342,6 +368,7 @@ function mount(T,status,register){
       }
     }
     updateHud()
+    staminaHud()
     const exploring=phase==='explore'
     shadow.position.set(q.x,.025,q.z)
     marker.visible=exploring

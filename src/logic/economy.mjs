@@ -1,15 +1,12 @@
-// DS-007-R2: distance coins are capped and never receive the income bonus.
-const FLIGHT_DIVISOR = 40
-const FLIGHT_CAP = 3
-const FLIGHT_EPS = 1e-6
+import {MAX_STAMINA_LEVEL,getMaxStamina,getStaminaCost} from './stamina.mjs'
 const DESTROY_DIVISOR = 25
 const MILLS_PER_COIN = 1000
 const INCOME_STEP_MILLS = 30
 const INCOME_BASE_MILLS = 1000
 export const MAX_LEVELS = Object.freeze({
-  speed: 4, force: 4, power: 4, income: 10,
+  speed: 4, force: 4, power: 4, income: 10, stamina: MAX_STAMINA_LEVEL,
 })
-const KEYS = Object.freeze(['speed','force','power','income'])
+const KEYS = Object.freeze(['speed','force','power','income','stamina'])
 const COST_CONFIG = Object.freeze({
   speed: Object.freeze({base:60,growth:1.6}),
   force: Object.freeze({base:50,growth:1.6}),
@@ -53,7 +50,7 @@ export function getEffects(levels) {
   const distanceMultiplier = 1 + FORCE_STEP * (levels.force - 1)
   const powerLevel = levels.power
   const incomeMultiplier = 1 + INCOME_STEP * (levels.income - 1)
-  return {dashSpeed,distanceMultiplier,powerLevel,incomeMultiplier}
+  return {maxStamina:getMaxStamina(levels.stamina),dashSpeed,distanceMultiplier,powerLevel,incomeMultiplier}
 }
 
 function assertResult(result) {
@@ -75,8 +72,7 @@ export function settleReward(result, incomeLevel, carryMills = 0) {
     throw new RangeError('carryMills must be a safe integer in [0, 999]')
   }
   const {distancePoints, destructionPoints} = result
-  const flightCoins = distancePoints <= 0 ? 0 :
-    Math.min(FLIGHT_CAP, Math.floor((distancePoints + FLIGHT_EPS) / FLIGHT_DIVISOR))
+  const flightCoins = 0 // Distance affects score only.
   const destroyBase = Math.floor(destructionPoints / DESTROY_DIVISOR)
   const incomeMills = INCOME_BASE_MILLS + INCOME_STEP_MILLS * (incomeLevel - 1)
   const destroyMillsProduct = destroyBase * incomeMills
@@ -109,6 +105,7 @@ export function getUpgradeCost(key,level) {
   assertKey(key)
   if (!isSafePositiveInt(level) || level > MAX_LEVELS[key]) throw new RangeError('invalid level')
   if (level === MAX_LEVELS[key]) return null
+  if(key==='stamina') return getStaminaCost(level)
   const {base,growth} = COST_CONFIG[key]
   const raw = base * Math.pow(growth,level - 1)
   const cost = Math.round(raw)
@@ -116,8 +113,8 @@ export function getUpgradeCost(key,level) {
   return cost
 }
 
-function cloneLevels({speed,force,power,income}) {
-  return {speed,force,power,income}
+function cloneLevels({speed,force,power,income,stamina}) {
+  return {speed,force,power,income,stamina}
 }
 
 export function buyUpgrade(wallet,key) {

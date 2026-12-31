@@ -2,6 +2,7 @@
 export function createController(normalizeMovement, target = window, clock = () => performance.now()) {
   const keys = new Set()
   let stick = [0, 0]
+  let toggle=false
   let pending = false
   let owner=null, began=0, lastCharge=0
   // Reserve the first 120 ms for taps. Full power at 920 ms.
@@ -22,6 +23,7 @@ export function createController(normalizeMovement, target = window, clock = () 
   function reset() {
     owner=null
     lastCharge=0
+    toggle=false
     keys.clear()
     stick = [0, 0]
     pending = false
@@ -32,6 +34,7 @@ export function createController(normalizeMovement, target = window, clock = () 
       e.preventDefault()
       if (!e.repeat) begin('key')
     }
+    if(!e.repeat && (e.code==='ShiftLeft'||e.code==='ShiftRight')) toggle=!toggle
     keys.add(e.code)
   }
   function release(e){
@@ -45,6 +48,7 @@ export function createController(normalizeMovement, target = window, clock = () 
     [target,'blur',reset], [target.document,'visibilitychange',onVisibility]]
   for (const [obj,type,fn] of bindings) obj.addEventListener(type,fn)
   return {
+    toggleRun(){toggle=!toggle},
     move(x,y) { stick = [x,y] },
     ram() { if(owner===null){ lastCharge=0; pending=true } },
     hold() { begin('touch') },
@@ -59,7 +63,9 @@ export function createController(normalizeMovement, target = window, clock = () 
       const vector = x || y ? normalizeMovement(x,y,0) : normalizeMovement(...stick,0.12)
       const ram = pending
       pending = false
-      return { ...vector, ram, sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') }
+      const toggleRun=toggle
+      toggle=false
+      return {...vector,ram,toggleRun}
     },
     dispose() {
       reset()

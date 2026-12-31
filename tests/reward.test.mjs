@@ -11,7 +11,7 @@ for(const fps of [20,30,60,90,120,144]) test('crate '+fps,()=>{
  const move=createFlightMotion(targets,{x:0,z:-1},launch,round.recordDistance)
  let t=0
  while(t<launch.duration){let dt=Math.min(1/fps,launch.duration-t);t=Math.min(launch.duration,t+dt);move(p,sampleFlight(launch,t).height,dt,1).forEach(round.recordHit)}
- assert.equal(getReward(round.finish(),1),5)
+ assert.equal(getReward(round.finish(),1),4)
 })
 for(const [destructionPoints,l,n,expected,rest] of [[100,2,10,41,200],[150,6,10,69,0],[500,7,5,118,0]]) test('carry '+l,()=>{
  let total=0,c=0
@@ -20,7 +20,7 @@ for(const [destructionPoints,l,n,expected,rest] of [[100,2,10,41,200],[150,6,10,
   c=r.carryMills
   total+=r.coins
   const air=settleReward({distancePoints:140,destructionPoints:0},l,c)
-  assert.equal(air.coins,3)
+  assert.equal(air.coins,0)
   assert.equal(air.carryMills,c)
  }
  assert.deepEqual([total,c],[expected,rest])
@@ -39,8 +39,8 @@ test('legacy save, duplicate, buy, reload',()=>{
 })
 test('boundaries and caps',()=>{
  for(const d of [40,80,120]){
-  assert.equal(getReward({distancePoints:d-.01,destructionPoints:0},10),d/40-1)
-  assert.equal(getReward({distancePoints:d-1e-12,destructionPoints:0},1),d/40)
+  assert.equal(getReward({distancePoints:d-.01,destructionPoints:0},10),0)
+  assert.equal(getReward({distancePoints:d-1e-12,destructionPoints:0},1),0)
  }
  assert.equal(getUpgradeCost('income',10),null)
  assert.equal(settleReward({distancePoints:0,destructionPoints:9007199254740*25},1,999).carryMills,999)
