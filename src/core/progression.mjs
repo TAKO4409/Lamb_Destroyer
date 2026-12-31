@@ -1,9 +1,10 @@
-import {MAX_LEVELS,getEffects,getUpgradeCost,settleReward,buyUpgrade} from '../logic/economy.mjs?v=ds010'
+import {MAX_LEVELS,getEffects,getUpgradeCost,settleReward,buyUpgrade} from '../logic/economy.mjs?v=gm010'
 
 const KEY='lamb.economy.v1'
-const labels={speed:'衝刺速度',force:'衝撞力道',power:'破壞力',income:'破壞收益',stamina:'體力上限'}
+const labels={speed:'衝刺速度',force:'衝撞力道',power:'破壞力',income:'破壞收益',stamina:'體力上限',dogHp:'狗狗生命上限'}
 function format(key,e){
   switch(key){
+    case 'dogHp': return e.maxDogHp+' HP'
     case 'speed': return e.dashSpeed.toFixed(1)+' m/s'
     case 'force': return '距離 ×'+e.distanceMultiplier.toFixed(2)
     case 'power': return '傷害 ×'+e.powerMultiplier.toFixed(2)
@@ -13,7 +14,7 @@ function format(key,e){
 }
 
 export function createProgression(storage=()=>window.localStorage){
-  let wallet={coins:0,levels:{speed:1,force:1,power:1,income:1,stamina:1}}
+  let wallet={coins:0,levels:{speed:1,force:1,power:1,income:1,stamina:1,dogHp:1}}
   let carryMills=0
   let raw=null, warning='', notice='', reward=null, writable=false
   try{
@@ -22,6 +23,7 @@ export function createProgression(storage=()=>window.localStorage){
       const data=JSON.parse(raw)
       if(data?.version!==1 || !Number.isSafeInteger(data.coins) || data.coins<0) throw new Error()
       if(data.levels && typeof data.levels==='object' && !Array.isArray(data.levels) && data.levels.stamina===undefined) data.levels.stamina=1
+      if(data.levels && data.levels.dogHp===undefined) data.levels.dogHp=1
       getEffects(data.levels)
       const carry=data.carryMills===undefined ? 0 : data.carryMills
       if(!Number.isInteger(carry) || carry<0 || carry>999) throw new Error()
@@ -65,6 +67,7 @@ export function createProgression(storage=()=>window.localStorage){
       })
       return {open,coins,items,notice:[warning,open?notice:''].filter(Boolean).join(' '),reward:reward?.coins?reward:null}
     },
+    beginMap(){reward=null;notice=""},
     clearNotice(){notice=''},
     buy(key){
       const result=buyUpgrade(wallet,key)
@@ -73,11 +76,11 @@ export function createProgression(storage=()=>window.localStorage){
         return
       }
       wallet=result.wallet
-      notice=labels[key]+'升至 Lv.'+wallet.levels[key]+(key==='stamina'?'，上限已提高。':'，下次衝刺生效。')
+      notice=labels[key]+'升至 Lv.'+wallet.levels[key]+(key==='stamina'||key==='dogHp'?'，上限已提高。':'，下次衝刺生效。')
       save()
     },
     settle(result,incomeLevel){
-      if(!result || result.rounds<=(reward?.round??0)) return
+      if(!result || result.rounds<=(reward?.round??0)) return 0
       const payout=settleReward(result,incomeLevel,carryMills)
       carryMills=payout.carryMills
       const earned=payout.coins
@@ -85,6 +88,8 @@ export function createProgression(storage=()=>window.localStorage){
       wallet={...wallet,coins:wallet.coins+coins}
       reward={round:result.rounds,coins}
       save()
+      return coins
     }
   }
 }
+

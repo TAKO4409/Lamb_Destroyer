@@ -1,13 +1,15 @@
-import {MAX_POWER_LEVEL,getPowerCost,getPowerMultiplier} from './damageSystem.mjs?v=ds010'
+import {MAX_POWER_LEVEL,getPowerCost,getPowerMultiplier} from './damageSystem.mjs?v=gm010'
 import {MAX_STAMINA_LEVEL,getMaxStamina,getStaminaCost} from './stamina.mjs'
 const DESTROY_DIVISOR = 25
 const MILLS_PER_COIN = 1000
 const INCOME_STEP_MILLS = 30
 const INCOME_BASE_MILLS = 1000
+import {MAX_DOG_HP_LEVEL,getMaxDogHp,getDogHpCost} from './dogFlight.mjs?v=gm010'
+
 export const MAX_LEVELS = Object.freeze({
-  speed: 4, force: 4, power: MAX_POWER_LEVEL, income: 10, stamina: MAX_STAMINA_LEVEL,
+  speed: 4, force: 4, power: MAX_POWER_LEVEL, income: 10, stamina: MAX_STAMINA_LEVEL, dogHp: MAX_DOG_HP_LEVEL,
 })
-const KEYS = Object.freeze(['speed','force','power','income','stamina'])
+const KEYS = Object.freeze(['speed','force','power','income','stamina','dogHp'])
 const COST_CONFIG = Object.freeze({
   speed: Object.freeze({base:60,growth:1.6}),
   force: Object.freeze({base:50,growth:1.6}),
@@ -50,7 +52,7 @@ export function getEffects(levels) {
   const distanceMultiplier = 1 + FORCE_STEP * (levels.force - 1)
   const powerLevel = levels.power
   const incomeMultiplier = 1 + INCOME_STEP * (levels.income - 1)
-  return {powerMultiplier:getPowerMultiplier(powerLevel),maxStamina:getMaxStamina(levels.stamina),dashSpeed,distanceMultiplier,powerLevel,incomeMultiplier}
+  return {maxDogHp:getMaxDogHp(levels.dogHp),powerMultiplier:getPowerMultiplier(powerLevel),maxStamina:getMaxStamina(levels.stamina),dashSpeed,distanceMultiplier,powerLevel,incomeMultiplier}
 }
 
 function assertResult(result) {
@@ -105,6 +107,7 @@ export function getUpgradeCost(key,level) {
   assertKey(key)
   if (!isSafePositiveInt(level) || level > MAX_LEVELS[key]) throw new RangeError('invalid level')
   if (level === MAX_LEVELS[key]) return null
+  if(key==='dogHp') return getDogHpCost(level)
   if(key==='power') return getPowerCost(level)
   if(key==='stamina') return getStaminaCost(level)
   const {base,growth} = COST_CONFIG[key]
@@ -114,8 +117,8 @@ export function getUpgradeCost(key,level) {
   return cost
 }
 
-function cloneLevels({speed,force,power,income,stamina}) {
-  return {speed,force,power,income,stamina}
+function cloneLevels({speed,force,power,income,stamina,dogHp}) {
+  return {speed,force,power,income,stamina,dogHp}
 }
 
 export function buyUpgrade(wallet,key) {
@@ -134,3 +137,4 @@ export function buyUpgrade(wallet,key) {
   copy.coins -= cost
   return {ok:true,reason:null,cost,wallet:copy}
 }
+

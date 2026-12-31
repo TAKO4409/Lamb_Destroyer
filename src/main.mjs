@@ -1,35 +1,52 @@
 import {canStartRun,getMaxStamina,getRamCost,stepStamina,spendRam} from './logic/stamina.mjs'
 import {HALF_SIZE} from './logic/mapConfig.mjs'
-import {mountShop} from './ui/shop.mjs?v=cl006'
-import {createProgression} from './core/progression.mjs?v=ds010'
+import {mountClearHud} from './ui/clearHud.mjs?v=gm010'
+import {mountShop} from './ui/shop.mjs?v=gm010'
+import {createProgression} from './core/progression.mjs?v=gm010'
 import {mountScoreHud} from './ui/scoreHud.mjs'
 import {scoreRound} from './logic/scoreSystem.mjs'
 import {createRoundTracker} from './logic/roundTracker.mjs'
-import {mountDogHud} from './ui/dogHud.mjs?v=cl006'
-import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs'
+import {mountDogHud} from './ui/dogHud.mjs?v=gm010'
+import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs?v=gm010'
 import {createFollowCamera} from './camera.mjs'
-import {findSpawn,safeLanding} from './logic/spawn.mjs?v=ds010'
-import {mountImpactHud} from './ui/impactHud.mjs?v=cl006'
-import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=ds010'
+import {findSpawn,safeLanding} from './logic/spawn.mjs?v=gm010'
+import {mountImpactHud} from './ui/impactHud.mjs?v=gm010'
+import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=gm010'
 import {advance} from './core/state.mjs'
 import {normalizeMovement} from './utils/inputMath.mjs'
 import {createController} from './input/controller.mjs?v=ds009'
-import {mountControls} from './ui/controls.mjs?v=cl006'
+import {mountControls} from './ui/controls.mjs?v=gm010'
 import {pasture} from './scene.mjs?v=map1'
 
 let activeCleanup = null
 
 export function start(T,status) {
   activeCleanup?.()
+  const progression=createProgression()
+  const renderer=new T.WebGLRenderer({antialias:true})
   let dispose = null
+  let closed=false
+  function loadMap(previousSeed){
+    dispose?.()
+    progression.beginMap()
+    try {
+      mount(T,status,fn=>{dispose=fn},renderer,progression,loadMap,previousSeed)
+    } catch(error){
+      cleanup()
+      status.textContent='牧場載入失敗，請重新整理'
+      throw error
+    }
+  }
   function cleanup(){
+    if(closed) return
+    closed=true
     const release = dispose
     dispose = null
     if(activeCleanup===cleanup) activeCleanup=null
-    release?.()
+    try {release?.()} finally {renderer.dispose()}
   }
   try {
-    mount(T,status,fn=>{dispose=fn})
+    loadMap()
     activeCleanup=cleanup
     return cleanup
   } catch(error) {
@@ -38,13 +55,12 @@ export function start(T,status) {
   }
 }
 
-function mount(T,status,register){
+function mount(T,status,register,renderer,progression,loadMap,previousSeed){
   const releases=[]
   register(()=>{ while(releases.length) releases.pop()() })
   let stopped = false
   let frameId = 0
-  const renderer=new T.WebGLRenderer({antialias:true})
-  releases.push(()=>renderer.dispose())
+  releases.push(()=>renderer.renderLists.dispose())
   const canvas=renderer.domElement
   const {scene,scenery,sheep,dog,marker,shadow,buildTarget}=pasture(T)
   releases.push(()=>{
@@ -55,7 +71,8 @@ function mount(T,status,register){
     })
     for(const resource of resources) resource.dispose()
   })
-  const mapSeed=Math.floor(Math.random()*4294967296)
+  const seed=Math.floor(Math.random()*4294967296)
+  const mapSeed=seed===previousSeed?(seed+1)>>>0:seed
   canvas.dataset.mapSeed=String(mapSeed)
   const targets=createTargets(mapSeed)
   const tracker=createRoundTracker(targets,scoreRound)
@@ -107,7 +124,7 @@ function mount(T,status,register){
       }
     }
   }
-  const progression=createProgression()
+  let earnedCoins=0, summary=null
   let noSpace=false, moveDog, effects, power=1
   const retry=document.createElement('button')
   retry.type='button'
@@ -170,7 +187,8 @@ function mount(T,status,register){
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
     if(e.pointerId===drag) drag=null
   }
-  let hp=100, charge=0, launch
+  let maxHp=progression.snapshot().maxDogHp
+  let hp=maxHp, charge=0, launch
   let stamina={current:getMaxStamina(progression.staminaLevel),running:false}
   function staminaHud(denied=''){
     const level=progression.staminaLevel
@@ -184,10 +202,10 @@ function mount(T,status,register){
   function updateHud(){
     const charging=phase==='explore' && !dash && input.charging
     const percent=charging ? Math.round(input.charge*100) : 0
-    const key=[hp,charging,percent,phase].join('/')
+    const key=[hp,maxHp,charging,percent,phase].join('/')
     if(lastHud===key) return
     lastHud=key
-    canvas.dispatchEvent(new CustomEvent('lamb:dog',{detail:{hp,maxHp:100,charging,percent,phase}}))
+    canvas.dispatchEvent(new CustomEvent('lamb:dog',{detail:{hp,maxHp,charging,percent,phase}}))
   }
   let previous=0, dash=0, flight=0, wait=0
   function reset(){
@@ -208,9 +226,27 @@ function mount(T,status,register){
   document.body.append(shopRoot)
   releases.push(()=>shopRoot.remove())
   canvas.tabIndex=-1
-  const shop=mountShop(shopRoot,progression.view(false),{
+  const clearRoot=document.createElement('div')
+  document.body.append(clearRoot)
+  releases.push(()=>clearRoot.remove())
+  const clear=mountClearHud(clearRoot,{
+    shop:()=>shopActions.open(),
+    refresh(){
+      if(stopped || shopping || phase!=='cleared') return
+      if(lost || document.hidden){
+        clear.update({open:false})
+        clear.update(summary)
+        return
+      }
+      phase=advance(phase,'restart')
+      loadMap(mapSeed)
+    }
+  })
+  releases.push(clear.cleanup)
+  const shopActions={
     open(){
       if(shopping || lost || stopped || document.hidden) return
+      if(summary) clear.update({open:false})
       shopping=true
       unmountControls()
       reset()
@@ -221,16 +257,22 @@ function mount(T,status,register){
       if(!shopping) return
       shopping=false
       reset()
-      if(!lost) unmountControls=mountControls(controls,input,canvas)
+      if(!lost && phase!=='cleared') unmountControls=mountControls(controls,input,canvas)
       shop.update(progression.view(false))
-      canvas.focus({preventScroll:true})
+      if(phase==='cleared') clear.update(summary)
+      else canvas.focus({preventScroll:true})
     },
     buy(key){
       if(!shopping || lost || stopped || document.hidden) return
       progression.buy(key)
+      const nextMax=progression.snapshot().maxDogHp
+      if(hp>0) hp+=nextMax-maxHp
+      maxHp=nextMax
+      updateHud()
       shop.update(progression.view(true))
     }
-  })
+  }
+  const shop=mountShop(shopRoot,progression.view(false),shopActions)
   releases.push(shop.cleanup)
   function onLost(event){
     event.preventDefault()
@@ -243,7 +285,7 @@ function mount(T,status,register){
   }
   function onRestored(){
     if(!lost || stopped) return
-    if(!shopping) unmountControls=mountControls(controls,input,canvas)
+    if(!shopping && phase!=='cleared') unmountControls=mountControls(controls,input,canvas)
     lost=false
     reset()
     frameId=requestAnimationFrame(frame)
@@ -274,14 +316,15 @@ function mount(T,status,register){
     }}))
   }
   function land(){
-    hp=applyDogHit(hp,{type:'land'}).hpAfter
+    hp=applyDogHit(hp,{type:'land'},maxHp).hpAfter
     dog.rotation.x=0
     phase=advance(phase,'landed')
     const result=round.finish()
     round=null
     if(result){
-      progression.settle(result,effects.incomeLevel)
+      earnedCoins+=progression.settle(result,effects.incomeLevel)
       shop.update(progression.view(false))
+      if(result.cleared===result.total) summary={...result,earnedCoins,open:true}
     }
     if(result) canvas.dispatchEvent(new CustomEvent('lamb:round',{detail:result}))
     wait=.8
@@ -343,7 +386,7 @@ function mount(T,status,register){
         phase=advance(phase,'hit')
         launch=getLaunch(charge)
         launch.distance*=effects.distanceMultiplier
-        hp=applyDogHit(hp,{type:'ram',charge}).hpAfter
+        hp=applyDogHit(hp,{type:'ram',charge},maxHp).hpAfter
         round=tracker.begin()
         moveDog=createFlightMotion(targets,direction,launch,round.recordDistance)
 
@@ -357,7 +400,7 @@ function mount(T,status,register){
       const hits=moveDog(q,height,step,power,1,grounded)
       for(const hit of hits){
         round.recordHit(hit)
-        hp=applyDogHit(hp,{type:'impact',kind:targets[hit.id].kind}).hpAfter
+        hp=applyDogHit(hp,{type:'impact',kind:targets[hit.id].kind},maxHp).hpAfter
         showImpact(hit,q)
         canvas.dispatchEvent(new CustomEvent('lamb:impact',{bubbles:true,detail:{...hit,powerLevel:power}}))
       }
@@ -366,15 +409,24 @@ function mount(T,status,register){
       if(grounded && moveDog.stopped) land()
     } else if(phase==='settle' && !noSpace && (wait-=dt)<=0){
 
-      const spawn=hp===0 ? findSpawn(p,targets) : safeLanding(q,targets)
-      if(spawn){
-        if(hp===0) hp=100
-        q.set(spawn.x,0,spawn.z)
-        dog.rotation.x=0
-        phase=advance(phase,'practiceNext')
+      const remaining=targets.filter(t=>t.hp>0).length
+      const nextPhase=advance(phase,'finish',remaining)
+      if(nextPhase==='cleared'){
+        phase=nextPhase
+        unmountControls()
+        reset()
+        clear.update(summary)
       } else {
-        noSpace=true
-        retry.hidden=false
+        const spawn=hp===0 ? findSpawn(p,targets) : safeLanding(q,targets)
+        if(spawn){
+          if(hp===0) hp=maxHp
+          q.set(spawn.x,0,spawn.z)
+          dog.rotation.x=0
+          phase=nextPhase
+        } else {
+          noSpace=true
+          retry.hidden=false
+        }
       }
     }
     updateHud()
@@ -388,7 +440,7 @@ function mount(T,status,register){
     updateDogAnchor()
     arrow.textContent=exploring?'➤':''
     arrow.style.transform='rotate('+(Math.atan2(q.z-p.z,q.x-p.x)+yaw)+'rad)'
-    status.textContent=noSpace?'找不到安全位置':exploring?'狗狗 '+p.distanceTo(q).toFixed(1)+' m · '+(dash?'衝刺中':'靠近後衝撞'):
+    status.textContent=phase==='cleared'?'牧場清空！':noSpace?'找不到安全位置':exploring?'狗狗 '+p.distanceTo(q).toFixed(1)+' m · '+(dash?'衝刺中':'靠近後衝撞'):
       phase==='flight'?(flight>=launch.duration?'落地滑行中':'命中！狗狗飛行中'):'落地！準備下一次'
     updateShake(dt)
     for(const chip of chips){
@@ -405,3 +457,4 @@ function mount(T,status,register){
   }
   frameId=requestAnimationFrame(frame)
 }
+

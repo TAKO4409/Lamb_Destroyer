@@ -1,5 +1,5 @@
 // src/ui/shop.mjs
-const KEYS=['speed','force','power','income','stamina']
+const KEYS=['speed','force','power','income','stamina','dogHp']
 const mounted=new WeakMap()
 const shownRounds=new WeakMap()
 const CSS=`.cl005,.cl005 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
@@ -32,6 +32,7 @@ const CSS=`.cl005,.cl005 *{box-sizing:border-box;-webkit-user-select:none;user-s
 .cl005 button.cl005-buy{color:#20193d}
 .cl005 button.cl005-buy[aria-disabled=true]{background:#ffffff1a;color:#cfc8e6;cursor:default}
 @media(max-width:519px){.cl005 .cl005-grid{grid-template-columns:1fr}}
+@media(min-width:620px) and (orientation:landscape){.cl005 .cl005-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(orientation:portrait){.cl005 .cl005-entry{top:calc(112px + env(safe-area-inset-top,0px))}.cl005 .cl005-toasts{top:calc(160px + env(safe-area-inset-top,0px))}}
 @media(max-height:340px){.cl005 .cl005-head{padding-top:2px;padding-bottom:2px}.cl005 .cl005-card{gap:2px;padding:5px 9px}}
 @media(prefers-reduced-motion:reduce){.cl005 button{transition:none}.cl005 button:active:not([aria-disabled=true]){transform:none}}`

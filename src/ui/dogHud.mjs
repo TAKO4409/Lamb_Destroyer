@@ -1,6 +1,6 @@
 // src/ui/dogHud.mjs
 const mounted = new WeakMap()
-const WIDTH = 96, HEIGHT = 24, GAP = 4
+const WIDTH = 96, HEIGHT = 26, GAP = 4
 const HINT_HALF = 175, HINT_BOTTOM = 58 // 頂部中央方向提示的保留區
 
 const CSS = `
@@ -68,7 +68,7 @@ export function mountDogHud(root, canvas) {
   progress(track, '蓄力')
   track.setAttribute('aria-valuemax', '100')
 
-  let hp = 100
+  let hp = null // 收到第一筆生命值前不顯示血條
   let full = false
   let point = {visible: false}
   let placed = ''
@@ -100,8 +100,8 @@ export function mountDogHud(root, canvas) {
 
   // 直接定位，不加過渡，避免落後於狗狗。
   function place() {
-    anchor.hidden = !point.visible
-    if (!point.visible) return
+    anchor.hidden = !point.visible || hp === null
+    if (anchor.hidden) return
     const width = view.innerWidth
     const minX = insets.left + GAP
     const maxX = width - insets.right - WIDTH - GAP
@@ -131,8 +131,11 @@ export function mountDogHud(root, canvas) {
     if (Number.isFinite(detail.hp) && Number.isFinite(detail.maxHp) && detail.maxHp > 0) {
       const next = Math.max(0, Math.min(detail.maxHp, detail.hp))
       setHealth(next, detail.maxHp)
-      if (next < hp) pulse(health)
+      const lost = hp !== null && next < hp
+      const first = hp === null
       hp = next
+      if (first) place()
+      if (lost) pulse(health)
     }
     const charging = detail.charging === true
     const percent = charging && Number.isFinite(detail.percent)
@@ -148,7 +151,6 @@ export function mountDogHud(root, canvas) {
     full = nowFull
   }
 
-  setHealth(hp, 100)
   charge.hidden = anchor.hidden = true
   root.style.pointerEvents = 'none'
   root.append(style, layer)

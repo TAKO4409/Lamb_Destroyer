@@ -1,7 +1,7 @@
 import {HALF_SIZE} from './mapConfig.mjs'
 import {generateLayout} from './mapLayout.mjs'
 import {PHYSICS,reflectVelocity,beginSlide,stepSlide} from './dogPhysics.mjs'
-import {resolveDamage,TARGET_HP} from './damageSystem.mjs?v=ds010'
+import {resolveDamage,TARGET_HP} from './damageSystem.mjs?v=gm010'
 
 // Horizontal half extents, full height. Dog position is at its feet.
 const types = {
@@ -154,3 +154,4 @@ export function createFlightMotion(targets,direction,launch,recordDistance=()=>{
   }
   return advance
 }
+
