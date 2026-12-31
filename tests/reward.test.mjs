@@ -7,7 +7,7 @@ import {getLaunch,sampleFlight} from '../src/logic/dogFlight.mjs'
 import {scoreRound} from '../src/logic/scoreSystem.mjs'
 import {createRoundTracker} from '../src/logic/roundTracker.mjs'
 for(const fps of [20,30,60,90,120,144]) test('crate '+fps,()=>{
- const targets=createTargets(),round=createRoundTracker(targets,scoreRound).begin(),launch=getLaunch(0),p={x:0,y:0,z:-2}
+ const targets=[{...createTargets(0).find(t=>t.kind==="crate"),id:0,x:0,z:-3.7}],round=createRoundTracker(targets,scoreRound).begin(),launch=getLaunch(0),p={x:0,y:0,z:-2}
  const move=createFlightMotion(targets,{x:0,z:-1},launch,round.recordDistance)
  let t=0
  while(t<launch.duration){let dt=Math.min(1/fps,launch.duration-t);t=Math.min(launch.duration,t+dt);move(p,sampleFlight(launch,t).height,dt,1).forEach(round.recordHit)}

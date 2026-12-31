@@ -1,3 +1,5 @@
+import {HALF_SIZE} from './mapConfig.mjs'
+import {generateLayout} from './mapLayout.mjs'
 import {PHYSICS,reflectVelocity,beginSlide,stepSlide} from './dogPhysics.mjs'
 import {resolveDamage} from './damageSystem.mjs'
 
@@ -11,13 +13,10 @@ const types = {
   house: ['房屋',200,4,2.4,2,4.8]
 }
 
-export function createTargets(){
-  return [
-    ['crate',0,-3.7],['barrel',0,-16],['fence',7,-6],
-    ['rock',-7,-5],['car',10,3],['house',-12,7],
-    ['house',13,-14],['car',-12,-12],['rock',6,12],
-    ['barrel',-5,10],['crate',4,6],['fence',-13,0]
-  ].map(([kind,x,z],id)=>{
+const extents=Object.fromEntries(Object.entries(types).map(([kind,[,,,w,d]])=>[kind,{w,d}]))
+
+export function createTargets(seed){
+  return generateLayout({seed,halfSize:HALF_SIZE,extents}).map(({kind,x,z},id)=>{
     const [name,hp,minLevel,w,d,h]=types[kind]
     return {id,kind,name,hp,maxHp:hp,minLevel,w,d,h,x,z}
   })
@@ -110,13 +109,13 @@ export function createFlightMotion(targets,direction,launch,recordDistance=()=>{
       const slide=grounded && stepSlide(velocity,remaining,PHYSICS.groundDeceleration)
       const vx=slide ? slide.dx/remaining : velocity.x*scale
       const vz=slide ? slide.dz/remaining : velocity.z*scale
-      const wallTime=(x,v)=>v ? Math.max(0,(Math.sign(v)*22-x)/v) : Infinity
+      const wallTime=(x,v)=>v ? Math.max(0,(Math.sign(v)*HALF_SIZE-x)/v) : Infinity
       const tx=wallTime(position.x,vx), tz=wallTime(position.z,vz)
       const span=Math.min(remaining,tx,tz)
       const wallX=tx<=span+1e-10, wallZ=tz<=span+1e-10
       const end={
-        x:wallX?Math.sign(vx)*22:position.x+vx*span,
-        z:wallZ?Math.sign(vz)*22:position.z+vz*span,
+        x:wallX?Math.sign(vx)*HALF_SIZE:position.x+vx*span,
+        z:wallZ?Math.sign(vz)*HALF_SIZE:position.z+vz*span,
         y:position.y+(height-position.y)*span/remaining
       }
       const proportion=span/remaining

@@ -1,3 +1,4 @@
+import {HALF_SIZE} from './logic/mapConfig.mjs'
 export function pasture(T) {
   const scene = new T.Scene()
   scene.background = new T.Color(0xa8e1fe)
@@ -18,23 +19,26 @@ export function pasture(T) {
     return m
   }
   part(scene,0x8fcf65,0,-.1,0,100,.2,100,box)
+  const fence=HALF_SIZE+1
   const startOfScenery=scene.children.length
   for(let i=0;i<32;i++){
     const a=i*Math.PI/16, x=Math.cos(a), z=Math.sin(a)
-    part(scene,i%2?0x509f71:0x6eaf77,x*38,0,z*38,9,4+i%6,9)
-    part(scene,0x95603f,x*26,1,z*26,.5,2,.5,box)
-    part(scene,i%2?0x388864:0x579740,x*26,3,z*26,1.8,2.6,1.8)
+    // Keep the decorative ring outside the square, including its corners.
+    const edge=fence/Math.max(Math.abs(x),Math.abs(z))
+    part(scene,i%2?0x509f71:0x6eaf77,x*(edge+14),0,z*(edge+14),9,4+i%6,9)
+    part(scene,0x95603f,x*(edge+4),1,z*(edge+4),.5,2,.5,box)
+    part(scene,i%2?0x388864:0x579740,x*(edge+4),3,z*(edge+4),1.8,2.6,1.8)
   }
   for(const s of [-1,1]){
-    for(let i=-23;i<=23;i+=2){
-      part(scene,0xb78048,s*23,.45,i,.23,.9,.23,box)
-      part(scene,0xb78048,i,.45,s*23,.23,.9,.23,box)
+    for(let i=-fence;i<=fence;i+=2){
+      part(scene,0xb78048,s*fence,.45,i,.23,.9,.23,box)
+      part(scene,0xb78048,i,.45,s*fence,.23,.9,.23,box)
     }
-    part(scene,0xe3ad6c,s*23,.6,0,.14,.22,46,box)
-    part(scene,0xe3ad6c,0,.6,s*23,46,.22,.14,box)
+    part(scene,0xe3ad6c,s*fence,.6,0,.14,.22,2*fence,box)
+    part(scene,0xe3ad6c,0,.6,s*fence,2*fence,.22,.14,box)
   }
   const scenery=scene.children.slice(startOfScenery)
-  for(let i=0;i<90;i++) part(scene,0x7ac159,21*Math.sin(i*31),.001,21*Math.cos(i*17),.65,.012,.26)
+  for(let i=0;i<90;i++) part(scene,0x7ac159,(HALF_SIZE-1)*Math.sin(i*31),.001,(HALF_SIZE-1)*Math.cos(i*17),.65,.012,.26)
   function animal(lamb){
     const body=new T.Group()
     scene.add(body)

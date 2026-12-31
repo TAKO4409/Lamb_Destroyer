@@ -1,3 +1,4 @@
+import {HALF_SIZE} from './logic/mapConfig.mjs'
 import {mountShop} from './ui/shop.mjs'
 import {createProgression} from './core/progression.mjs?v=ds007r2'
 import {mountScoreHud} from './ui/scoreHud.mjs'
@@ -6,14 +7,14 @@ import {createRoundTracker} from './logic/roundTracker.mjs'
 import {mountDogHud} from './ui/dogHud.mjs'
 import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs'
 import {createFollowCamera} from './camera.mjs'
-import {findSpawn,safeLanding} from './logic/spawn.mjs?v=2f004b33'
+import {findSpawn,safeLanding} from './logic/spawn.mjs?v=map1'
 import {mountImpactHud} from './ui/impactHud.mjs'
-import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=ds005'
+import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=map1'
 import {advance} from './core/state.mjs'
 import {normalizeMovement} from './utils/inputMath.mjs'
 import {createController} from './input/controller.mjs?v=2f004b33'
 import {mountControls} from './ui/controls.mjs?v=2f004b33'
-import {pasture} from './scene.mjs?v=cam1'
+import {pasture} from './scene.mjs?v=map1'
 
 let activeCleanup = null
 
@@ -53,7 +54,9 @@ function mount(T,status,register){
     })
     for(const resource of resources) resource.dispose()
   })
-  const targets=createTargets()
+  const mapSeed=Math.floor(Math.random()*4294967296)
+  canvas.dataset.mapSeed=String(mapSeed)
+  const targets=createTargets(mapSeed)
   const tracker=createRoundTracker(targets,scoreRound)
   let round=null
   const models=targets.map(buildTarget)
@@ -249,7 +252,7 @@ function mount(T,status,register){
     canvas.onpointercancel=canvas.onlostpointercapture=null
   })
   const direction=new T.Vector3(0,0,-1), focus=p.clone()
-  const bound=n=>Math.max(-22,Math.min(22,n))
+  const bound=n=>Math.max(-HALF_SIZE,Math.min(HALF_SIZE,n))
   function land(){
     hp=applyDogHit(hp,{type:'land'}).hpAfter
     dog.rotation.x=0

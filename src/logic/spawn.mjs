@@ -1,17 +1,19 @@
-import {occupied} from './destruction.mjs'
+import {HALF_SIZE} from './mapConfig.mjs'
+const SPAWN_LIMIT=HALF_SIZE-6
+import {occupied} from './destruction.mjs?v=map1'
 
 export function findSpawn(sheep, targets, random=Math.random){
   function safe(x,z){
-    return Math.abs(x)<=16 && Math.abs(z)<=16 &&
+    return Math.abs(x)<=SPAWN_LIMIT && Math.abs(z)<=SPAWN_LIMIT &&
       Math.hypot(x-sheep.x,z-sheep.z)>=5 &&
       !targets.some(t=>occupied(t,{x,z},1.6))
   }
   for(let i=0;i<32;i++){
-    const x=random()*32-16, z=random()*32-16
+    const x=(random()*2-1)*SPAWN_LIMIT, z=(random()*2-1)*SPAWN_LIMIT
     if(safe(x,z)) return {x,z}
   }
   // Prefer the centre, then expand in rings without relying on the RNG.
-  for(let r=0;r<=16;r++){
+  for(let r=0;r<=SPAWN_LIMIT;r++){
     for(let x=-r;x<=r;x++){
       for(let z=-r;z<=r;z++){
         if(Math.max(Math.abs(x),Math.abs(z))===r && safe(x,z)) return {x,z}
@@ -25,7 +27,7 @@ export function findSpawn(sheep, targets, random=Math.random){
 // Otherwise search nearby rings in 10 cm steps, never teleport a living dog.
 export function safeLanding(point, targets){
   function free(p,r){
-    return Math.abs(p.x)<=22 && Math.abs(p.z)<=22 && !targets.some(t=>occupied(t,p,r))
+    return Math.abs(p.x)<=HALF_SIZE && Math.abs(p.z)<=HALF_SIZE && !targets.some(t=>occupied(t,p,r))
   }
   function reachable(p){
     if(!free(p,.65)) return false
