@@ -1,3 +1,5 @@
+import {mountShop} from './ui/shop.mjs'
+import {createProgression} from './core/progression.mjs'
 import {mountScoreHud} from './ui/scoreHud.mjs'
 import {scoreRound} from './logic/scoreSystem.mjs'
 import {createRoundTracker} from './logic/roundTracker.mjs'
@@ -101,16 +103,16 @@ function mount(T,status,register){
       }
     }
   }
-  const level=document.createElement('button')
-  level.type='button'
-  level.style.cssText='position:fixed;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));padding:10px;color:white;background:#38255b;border:0;border-radius:15px;touch-action:manipulation'
-  let noSpace=false
-  let power=1, moveDog
-  const label=()=>{level.textContent='測試 Lv.'+power}
-  label()
-  level.onclick=()=>{power=power%4+1; label(); level.blur()}
-  document.body.append(level)
-  releases.push(()=>level.remove())
+  const progression=createProgression()
+  let noSpace=false, moveDog, effects, power=1
+  const retry=document.createElement('button')
+  retry.type='button'
+  retry.hidden=true
+  retry.textContent='重新試玩'
+  retry.style.cssText='position:fixed;left:45%;top:45%;z-index:4;padding:12px'
+  retry.onclick=()=>location.reload()
+  document.body.append(retry)
+  releases.push(()=>retry.remove())
   const camera=new T.PerspectiveCamera(55,1,.1,100)
   const follow=createFollowCamera(T,camera,[...scenery,...models])
   releases.push(follow.dispose)
@@ -180,7 +182,6 @@ function mount(T,status,register){
     updateHud()
     drag=null
     previous=0
-    dash=0
   }
   addEventListener('blur',reset)
   addEventListener('pagehide',reset)
@@ -189,9 +190,38 @@ function mount(T,status,register){
   }
   document.addEventListener('visibilitychange',onVisibility)
 
-  let lost=false
+  let lost=false, shopping=false
+  const shopRoot=document.createElement('div')
+  document.body.append(shopRoot)
+  releases.push(()=>shopRoot.remove())
+  canvas.tabIndex=-1
+  const shop=mountShop(shopRoot,progression.view(false),{
+    open(){
+      if(shopping || lost || stopped || document.hidden) return
+      shopping=true
+      unmountControls()
+      reset()
+      progression.clearNotice()
+      shop.update(progression.view(true))
+    },
+    close(){
+      if(!shopping) return
+      shopping=false
+      reset()
+      if(!lost) unmountControls=mountControls(controls,input)
+      shop.update(progression.view(false))
+      canvas.focus({preventScroll:true})
+    },
+    buy(key){
+      if(!shopping || lost || stopped || document.hidden) return
+      progression.buy(key)
+      shop.update(progression.view(true))
+    }
+  })
+  releases.push(shop.cleanup)
   function onLost(event){
     event.preventDefault()
+    if(lost || stopped) return
     lost=true
     cancelAnimationFrame(frameId)
     reset()
@@ -200,7 +230,7 @@ function mount(T,status,register){
   }
   function onRestored(){
     if(!lost || stopped) return
-    unmountControls=mountControls(controls,input)
+    if(!shopping) unmountControls=mountControls(controls,input)
     lost=false
     reset()
     frameId=requestAnimationFrame(frame)
@@ -226,11 +256,20 @@ function mount(T,status,register){
     phase=advance(phase,'landed')
     const result=round.finish()
     round=null
+    if(result){
+      progression.settle(result,effects.incomeLevel)
+      shop.update(progression.view(false))
+    }
     if(result) canvas.dispatchEvent(new CustomEvent('lamb:round',{detail:result}))
     wait=.8
   }
   function frame(now){
     if(stopped || lost) return
+    if(shopping || document.hidden){
+      previous=0
+      frameId=requestAnimationFrame(frame)
+      return
+    }
     const dt=previous?Math.max(0,Math.min(.05,(now-previous)/1000)):0
     previous=now
     const a=input.read(), c=Math.cos(yaw), s=Math.sin(yaw)
@@ -241,10 +280,15 @@ function mount(T,status,register){
         direction.set(a.x*c+a.y*s,0,a.y*c-a.x*s).normalize()
         sheep.rotation.y=Math.atan2(-direction.x,-direction.z)
       }
-      if(a.ram && !dash){ charge=input.charge; dash=.36 }
+      if(a.ram && !dash){
+        effects=progression.snapshot()
+        power=effects.powerLevel
+        charge=input.charge
+        dash=.36
+      }
       const moving=dash>0
       const oldX=p.x, oldZ=p.z
-      p.addScaledVector(direction,moving?19*Math.min(dt,dash):dt*strength*(a.sprint?10:6))
+      p.addScaledVector(direction,moving?effects.dashSpeed*Math.min(dt,dash):dt*strength*(a.sprint?10:6))
       p.x=bound(p.x)
       p.z=bound(p.z)
       // Slide along solid props without allowing sheep damage.
@@ -259,10 +303,11 @@ function mount(T,status,register){
         if((q.x-p.x)*direction.x+(q.z-p.z)*direction.z<0) p.set(oldX,0,oldZ)
         phase=advance(phase,'hit')
         launch=getLaunch(charge)
+        launch.distance*=effects.distanceMultiplier
         hp=applyDogHit(hp,{type:'ram',charge}).hpAfter
         round=tracker.begin()
         moveDog=createFlightMotion(targets,direction,launch,round.recordDistance)
-        level.disabled=true
+
         dash=flight=0
       }
     } else if(phase==='flight'){
@@ -281,7 +326,7 @@ function mount(T,status,register){
       if(grounded) dog.rotation.x=0
       if(grounded && moveDog.stopped) land()
     } else if(phase==='settle' && !noSpace && (wait-=dt)<=0){
-      level.disabled=false
+
       const spawn=hp===0 ? findSpawn(p,targets) : safeLanding(q,targets)
       if(spawn){
         if(hp===0) hp=100
@@ -290,8 +335,7 @@ function mount(T,status,register){
         phase=advance(phase,'practiceNext')
       } else {
         noSpace=true
-        level.textContent='重新試玩'
-        level.onclick=()=>location.reload()
+        retry.hidden=false
       }
     }
     updateHud()
