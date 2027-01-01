@@ -1,29 +1,29 @@
-import {getClearProgress} from './logic/clearProgress.mjs?v=cl012'
-import {generateElevation,sampleElevation} from './logic/elevation.mjs?v=gm016r1'
-import {DOG_HEIGHT,SHEEP_RADIUS,RAM_REACH} from './logic/actorSize.mjs?v=gm016r1'
-import {getDefaultPitch,getViewPose,stepView} from './logic/viewMath.mjs?v=gm016r1'
-import {findRescue} from './logic/rescue.mjs?v=gm016r1'
-import {normalize} from './core/settings.mjs?v=gm016r1'
-import {canStartRun,getMaxStamina,getRamCost,stepStamina,spendRam} from './logic/stamina.mjs?v=gm016r1'
-import {generateTerrain,sampleSurface,getSurfaceEffects} from './logic/terrain.mjs?v=gm016r1'
-import {HALF_SIZE} from './logic/mapConfig.mjs?v=gm016r1'
-import {mountClearHud} from './ui/clearHud.mjs?v=cl013'
-import {mountShop} from './ui/shop.mjs?v=gm016r1'
-import {createProgression} from './core/progression.mjs?v=gm016r1'
-import {mountScoreHud} from './ui/scoreHud.mjs?v=cl012'
-import {scoreRound} from './logic/scoreSystem.mjs?v=gm016r1'
-import {createRoundTracker} from './logic/roundTracker.mjs?v=gm016r1'
-import {mountDogHud} from './ui/dogHud.mjs?v=cl012'
-import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs?v=gm016r1'
-import {createFollowCamera} from './camera.mjs?v=gm016r1'
-import {findSpawn,safeLanding} from './logic/spawn.mjs?v=gm016r1'
-import {mountImpactHud} from './ui/impactHud.mjs?v=gm016r1'
-import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=gm016r1'
-import {advance} from './core/state.mjs?v=cl012'
-import {normalizeMovement} from './utils/inputMath.mjs?v=gm016r1'
-import {createController} from './input/controller.mjs?v=gm016r1'
-import {mountControls} from './ui/controls.mjs?v=gm016r1'
-import {pasture} from './scene.mjs?v=gm016r1'
+import {getClearProgress} from './logic/clearProgress.mjs?v=gm017r1'
+import {generateElevation,sampleElevation} from './logic/elevation.mjs?v=gm017r1'
+import {DOG_HEIGHT,SHEEP_RADIUS,RAM_REACH} from './logic/actorSize.mjs?v=gm017r1'
+import {getDefaultPitch,getViewPose,stepView} from './logic/viewMath.mjs?v=gm017r1'
+import {findRescue} from './logic/rescue.mjs?v=gm017r1'
+import {normalize} from './core/settings.mjs?v=gm017r1'
+import {canStartRun,getMaxStamina,getRamCost,stepStamina,spendRam} from './logic/stamina.mjs?v=gm017r1'
+import {generateTerrain,sampleSurface,getSurfaceEffects} from './logic/terrain.mjs?v=gm017r1'
+import {HALF_SIZE} from './logic/mapConfig.mjs?v=gm017r1'
+import {mountClearHud} from './ui/clearHud.mjs?v=gm017r1'
+import {mountShop} from './ui/shop.mjs?v=gm017r1'
+import {createProgression} from './core/progression.mjs?v=gm017r1'
+import {mountScoreHud} from './ui/scoreHud.mjs?v=gm017r1'
+import {scoreRound} from './logic/scoreSystem.mjs?v=gm017r1'
+import {createRoundTracker} from './logic/roundTracker.mjs?v=gm017r1'
+import {mountDogHud} from './ui/dogHud.mjs?v=gm017r1'
+import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs?v=gm017r1'
+import {createFollowCamera} from './camera.mjs?v=gm017r1'
+import {findSpawn,safeLanding} from './logic/spawn.mjs?v=gm017r1'
+import {mountImpactHud} from './ui/impactHud.mjs?v=gm017r1'
+import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=gm017r1'
+import {advance} from './core/state.mjs?v=gm017r1'
+import {normalizeMovement} from './utils/inputMath.mjs?v=gm017r1'
+import {createController} from './input/controller.mjs?v=gm017r1'
+import {mountControls} from './ui/controls.mjs?v=gm017r1'
+import {pasture} from './scene.mjs?v=gm017r1'
 
 let activeCleanup = null
 
@@ -142,7 +142,8 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
     }
   }
   let earnedCoins=0, summary=null
-  let noSpace=false, moveDog, effects, power=1
+  let noSpace=false, moveDog
+  let effects=progression.snapshot(), power=effects.powerLevel
   const retry=document.createElement('button')
   retry.type='button'
   retry.hidden=true

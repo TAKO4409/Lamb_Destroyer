@@ -21,9 +21,9 @@ canvas{display:block;touch-action:none}
 <div id="menu"></div><div id="hud" hidden><span id="arrow"></span><span id="status">牧場載入中…</span></div>
 <div id="rotate" role="status"><p>請將手機橫放後繼續</p><small>若畫面沒有轉動，請關閉直向鎖定</small></div><div id="controls"></div>
 <script type="module">
-import {mountMenu} from './src/ui/menu.mjs?v=gm016r1'
-import {readSettings,normalize,saveSettings} from './src/core/settings.mjs?v=gm016r1'
-import {createMusic} from './src/music.mjs?v=gm016r1'
+import {mountMenu} from './src/ui/menu.mjs?v=gm017r1'
+import {readSettings,normalize,saveSettings} from './src/core/settings.mjs?v=gm017r1'
+import {createMusic} from './src/music.mjs?v=gm017r1'
 const status = document.querySelector('#status')
 function load(url){
   return new Promise((resolve,reject)=>{
@@ -63,7 +63,7 @@ const actions={
     render()
     music.set(session.settings.volume)
     try {
-      const {start}=await import('./src/main.mjs?v=cl012')
+      const {start}=await import('./src/main.mjs?v=gm017r1')
       if(!window.THREE) await load('https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js')
         .catch(()=>load('https://unpkg.com/three@0.160.0/build/three.min.js'))
       if(closed) return

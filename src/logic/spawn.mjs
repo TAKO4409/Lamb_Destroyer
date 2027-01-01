@@ -1,7 +1,7 @@
-import {HALF_SIZE} from './mapConfig.mjs?v=gm016r1'
-import {DOG_RADIUS,SHEEP_RADIUS} from './actorSize.mjs?v=gm016r1'
+import {HALF_SIZE} from './mapConfig.mjs?v=gm017r1'
+import {DOG_RADIUS,SHEEP_RADIUS} from './actorSize.mjs?v=gm017r1'
 const SPAWN_LIMIT=HALF_SIZE-6
-import {occupied} from './destruction.mjs?v=gm016r1'
+import {occupied} from './destruction.mjs?v=gm017r1'
 
 export function findSpawn(sheep, targets, random=Math.random){
   function safe(x,z){
