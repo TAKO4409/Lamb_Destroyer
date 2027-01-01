@@ -1,6 +1,6 @@
 // DS-012-R2. Search nearby rings before the bounded grid fallback.
 import { HALF_SIZE } from './mapConfig.mjs';
-import { occupied } from './destruction.mjs';
+import { occupied } from './destruction.mjs?v=gm010';
 
 const ACTOR_RADIUS = 1.5;
 const OTHER_ACTOR_MIN_DIST = 2.5;

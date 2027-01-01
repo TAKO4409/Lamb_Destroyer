@@ -1,3 +1,6 @@
+import {getDefaultPitch,getViewPose,stepView} from './logic/viewMath.mjs'
+import {findRescue} from './logic/rescue.mjs'
+import {normalize} from './core/settings.mjs'
 import {canStartRun,getMaxStamina,getRamCost,stepStamina,spendRam} from './logic/stamina.mjs'
 import {HALF_SIZE} from './logic/mapConfig.mjs'
 import {mountClearHud} from './ui/clearHud.mjs?v=gm010'
@@ -8,7 +11,7 @@ import {scoreRound} from './logic/scoreSystem.mjs'
 import {createRoundTracker} from './logic/roundTracker.mjs'
 import {mountDogHud} from './ui/dogHud.mjs?v=gm010'
 import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs?v=gm010'
-import {createFollowCamera} from './camera.mjs'
+import {createFollowCamera} from './camera.mjs?v=gm011'
 import {findSpawn,safeLanding} from './logic/spawn.mjs?v=gm010'
 import {mountImpactHud} from './ui/impactHud.mjs?v=gm010'
 import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=gm010'
@@ -20,7 +23,7 @@ import {pasture} from './scene.mjs?v=map1'
 
 let activeCleanup = null
 
-export function start(T,status) {
+export function start(T,status,session={settings:normalize(),blocked(){}}) {
   activeCleanup?.()
   const progression=createProgression()
   const renderer=new T.WebGLRenderer({antialias:true})
@@ -28,9 +31,10 @@ export function start(T,status) {
   let closed=false
   function loadMap(previousSeed){
     dispose?.()
+    session.blocked(false)
     progression.beginMap()
     try {
-      mount(T,status,fn=>{dispose=fn},renderer,progression,loadMap,previousSeed)
+      mount(T,status,fn=>{dispose=fn},renderer,progression,loadMap,previousSeed,session)
     } catch(error){
       cleanup()
       status.textContent='牧場載入失敗，請重新整理'
@@ -55,7 +59,7 @@ export function start(T,status) {
   }
 }
 
-function mount(T,status,register,renderer,progression,loadMap,previousSeed){
+function mount(T,status,register,renderer,progression,loadMap,previousSeed,session){
   const releases=[]
   register(()=>{ while(releases.length) releases.pop()() })
   let stopped = false
@@ -129,16 +133,26 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed){
   const retry=document.createElement('button')
   retry.type='button'
   retry.hidden=true
-  retry.textContent='重新試玩'
+  retry.textContent='重新尋找安全位置'
   retry.style.cssText='position:fixed;left:45%;top:45%;z-index:4;padding:12px'
-  retry.onclick=()=>location.reload()
+  retry.onclick=()=>{
+    if(!noSpace || lost || paused || shopping) return
+    const safe=findRescue({actor:'dog',sheep:p,dog:q,targets})
+    if(!safe){retry.textContent='無安全位置，請重試';return}
+    q.set(safe.x,0,safe.z)
+    if(hp===0) hp=maxHp
+    noSpace=false
+    retry.hidden=true
+    phase=advance(phase,'finish',targets.filter(t=>t.hp>0).length)
+    reset()
+  }
   document.body.append(retry)
   releases.push(()=>retry.remove())
   const camera=new T.PerspectiveCamera(55,1,.1,100)
   const follow=createFollowCamera(T,camera,[...scenery,...models])
   releases.push(follow.dispose)
   function resize(){
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
+    renderer.setPixelRatio(({low:Math.min(devicePixelRatio*.8,1),medium:Math.min(devicePixelRatio,1.5),high:Math.min(devicePixelRatio*1.25,2)})[session.settings.quality])
     renderer.setSize(innerWidth,innerHeight)
     camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
@@ -173,16 +187,25 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed){
   q.set(0,0,-2)
   dog.rotation.y=Math.PI
   let phase=advance('loading','ready'), yaw=0, drag=null, lastX=0
+  let lastY=0, paused=false, walking=false, rescueAllowed=false
+  const pitches={first:getDefaultPitch('first'),back:getDefaultPitch('back'),overhead:getDefaultPitch('overhead')}
+  const cameraMode=()=>session.settings.mode==='first' && phase!=='explore'?'back':session.settings.mode
   canvas.onpointerdown=e=>{
+    if(paused || shopping || lost || phase==='cleared') return
     if(drag!==null || e.button!==0) return
     drag=e.pointerId
     lastX=e.clientX
+    lastY=e.clientY
     try { canvas.setPointerCapture(drag) } catch { drag=null }
   }
   canvas.onpointermove=e=>{
     if(e.pointerId!==drag) return
-    yaw-=(e.clientX-lastX)*.008
+    const mode=cameraMode()
+    const next=stepView({mode,yaw,pitch:pitches[mode],dx:e.clientX-lastX,dy:e.clientY-lastY,sensitivity:session.settings.sensitivity})
+    yaw=next.yaw
+    pitches[mode]=next.pitch
     lastX=e.clientX
+    lastY=e.clientY
   }
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
     if(e.pointerId===drag) drag=null
@@ -222,6 +245,35 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed){
   document.addEventListener('visibilitychange',onVisibility)
 
   let lost=false, shopping=false
+  session.game={
+    pause(){
+      if(stopped || shopping || paused || lost || phase==='cleared') return false
+      rescueAllowed=phase==='explore' && !dash && !input.charging && !walking
+      paused=true
+      unmountControls()
+      reset()
+      return true
+    },
+    resume(){
+      reset()
+      paused=false
+      if(!lost) unmountControls=mountControls(controls,input,canvas)
+    },
+    apply(partial){
+      if(partial.quality && !lost){resize();renderer.render(scene,camera)}
+    },
+    canRescue(){return paused && rescueAllowed && !lost && !stopped && !document.hidden},
+    rescue(actor){
+      if(!this.canRescue()) return false
+      const safe=findRescue({actor,sheep:p,dog:q,targets})
+      if(!safe) return false
+      const subject=actor==='dog'?q:p
+      subject.set(safe.x,0,safe.z)
+      if(subject===p) focus.copy(p)
+      return true
+    }
+  }
+  releases.push(()=>{session.game=null})
   const shopRoot=document.createElement('div')
   document.body.append(shopRoot)
   releases.push(()=>shopRoot.remove())
@@ -245,8 +297,9 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed){
   releases.push(clear.cleanup)
   const shopActions={
     open(){
-      if(shopping || lost || stopped || document.hidden) return
+      if(paused || shopping || lost || stopped || document.hidden) return
       if(summary) clear.update({open:false})
+      session.blocked(true)
       shopping=true
       unmountControls()
       reset()
@@ -256,6 +309,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed){
     close(){
       if(!shopping) return
       shopping=false
+      session.blocked(phase==='cleared')
       reset()
       if(!lost && phase!=='cleared') unmountControls=mountControls(controls,input,canvas)
       shop.update(progression.view(false))
@@ -285,8 +339,9 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed){
   }
   function onRestored(){
     if(!lost || stopped) return
-    if(!shopping && phase!=='cleared') unmountControls=mountControls(controls,input,canvas)
+    if(!paused && !shopping && phase!=='cleared') unmountControls=mountControls(controls,input,canvas)
     lost=false
+    resize()
     reset()
     frameId=requestAnimationFrame(frame)
   }
@@ -331,7 +386,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed){
   }
   function frame(now){
     if(stopped || lost) return
-    if(shopping || document.hidden){
+    if(paused || shopping || document.hidden){
       previous=0
       frameId=requestAnimationFrame(frame)
       return
@@ -348,6 +403,10 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed){
       if(!dash && strength){
         direction.set(a.x*c+a.y*s,0,a.y*c-a.x*s).normalize()
         sheep.rotation.y=Math.atan2(-direction.x,-direction.z)
+      }
+      if(!dash && !strength && session.settings.mode==='first'){
+        direction.set(-s,0,-c)
+        sheep.rotation.y=yaw
       }
       if(a.toggleRun && !dash){
         if(stamina.running) stamina.running=false
@@ -377,6 +436,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed){
       if(targets.some(t=>occupied(t,p,.48))) p.x=oldX
       p.z=intendedZ
       if(targets.some(t=>occupied(t,p,.48))) p.z=oldZ
+      walking=p.x!==oldX || p.z!==oldZ
       stamina=stepStamina({...stamina,level:progression.staminaLevel,dt,
         moving:p.x!==oldX || p.z!==oldZ,phase:moving?'dash':input.charging?'charge':'explore'})
       dash=Math.max(0,dash-dt)
@@ -413,6 +473,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed){
       const nextPhase=advance(phase,'finish',remaining)
       if(nextPhase==='cleared'){
         phase=nextPhase
+        session.blocked(true)
         unmountControls()
         reset()
         clear.update(summary)
@@ -436,7 +497,10 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed){
     marker.visible=false // Floating HP replaces the overhead cone. Keep directional HUD.
     marker.position.set(q.x,2.2+.12*Math.sin(now*.005),q.z)
     focus.lerp(exploring?p:q,1-Math.exp(-9*dt))
-    follow.update(focus,exploring?p:q,yaw,dt)
+    const mode=cameraMode()
+    const first=mode==='first'
+    sheep.visible=!first
+    follow.update(focus,exploring?p:q,getViewPose({mode,yaw,pitch:pitches[mode]}),dt,first)
     updateDogAnchor()
     arrow.textContent=exploring?'➤':''
     arrow.style.transform='rotate('+(Math.atan2(q.z-p.z,q.x-p.x)+yaw)+'rad)'

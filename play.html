@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>紫毛小羊大暴走 · 牧場試跑</title>
+<title>小羊破壞者 · LAMB DESTROYER</title>
 <style>
 body{margin:0;background:#172538;color:white;font:bold 15px system-ui;overflow:hidden;user-select:none}
 canvas{display:block;touch-action:none}
@@ -10,9 +10,12 @@ canvas{display:block;touch-action:none}
 #rotate{display:none;top:22%}
 @media(orientation:portrait){#rotate{display:block}}
 </style>
-<div id="hud"><span id="arrow"></span><span id="status">牧場載入中…</span></div>
+<div id="menu"></div><div id="hud" hidden><span id="arrow"></span><span id="status">牧場載入中…</span></div>
 <div id="rotate">請把手機橫放</div><div id="controls"></div>
 <script type="module">
+import {mountMenu} from './src/ui/menu.mjs?v=gm011'
+import {readSettings,normalize,saveSettings} from './src/core/settings.mjs'
+import {createMusic} from './src/music.mjs'
 const status = document.querySelector('#status')
 function load(url){
   return new Promise((resolve,reject)=>{
@@ -24,19 +27,73 @@ function load(url){
     document.head.append(s)
   })
 }
-try {
-  const {start} = await import('./src/main.mjs?v=gm010')
-  await load('https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js')
-    .catch(()=>load('https://unpkg.com/three@0.160.0/build/three.min.js'))
-  const cleanup=start(window.THREE,status)
-  function onExit(event){
-    if(event.persisted) return
-    window.removeEventListener('pagehide',onExit)
-    cleanup()
-  }
-  window.addEventListener('pagehide',onExit)
-} catch(e) {
-  status.textContent = '載入失敗 · ' + (e?.message || '請檢查網路再重新整理')
+const hud=document.querySelector('#hud')
+const root=document.querySelector('#menu')
+const music=createMusic()
+let screen='title', notice='', busy=false, cleanup=null, closed=false
+const historyStack=[]
+const session={settings:readSettings(),game:null,blocked(value){root.hidden=value}}
+function state(){
+  return {screen,notice,inGame:!!cleanup,settings:session.settings,canRescue:session.game?.canRescue()??false}
 }
+function render(){menu.update(state())}
+function open(next){
+  if(busy || closed || root.hidden) return
+  if(screen==='play' && !session.game?.pause()) return
+  historyStack.push(screen)
+  screen=next
+  notice=''
+  render()
+}
+const menu=mountMenu(root,state(),{
+  async start(){
+    if(busy || closed || screen!=='title') return
+    busy=true
+    notice='牧場載入中…'
+    render()
+    music.set(session.settings.volume)
+    try {
+      const {start}=await import('./src/main.mjs?v=gm011')
+      if(!window.THREE) await load('https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js')
+        .catch(()=>load('https://unpkg.com/three@0.160.0/build/three.min.js'))
+      if(closed) return
+      cleanup=start(window.THREE,status,session)
+      hud.hidden=false
+      screen='play'
+      notice=''
+    }catch(e){
+      music.set(0)
+      notice='載入失敗，請再按開始遊戲重試。'
+      console.error(e)
+    }finally{busy=false;render()}
+  },
+  settings:()=>open('settings'),
+  help:()=>open('help'),
+  back(){
+    if(!historyStack.length) return
+    screen=historyStack.pop()
+    notice=''
+    if(screen==='play') session.game.resume()
+    render()
+  },
+  change(partial){
+    session.settings=normalize({...session.settings,...partial})
+    if('volume' in partial) music.set(session.settings.volume)
+    session.game?.apply(partial)
+    notice=saveSettings(session.settings)?'':'設定僅在本次遊戲有效'
+    render()
+  },
+  rescue(actor){
+    if(screen!=='settings' || !session.game?.canRescue()) return
+    notice=session.game.rescue(actor)?(actor==='dog'?'狗狗':'小羊')+'已移至安全位置':'附近沒有安全位置'
+    render()
+  }
+})
+window.addEventListener('pagehide',event=>{
+  if(event.persisted) return
+  closed=true
+  cleanup?.()
+  menu.cleanup()
+  music.dispose()
+})
 </script></html>
-
