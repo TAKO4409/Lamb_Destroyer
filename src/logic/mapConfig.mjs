@@ -1,1 +1,2 @@
-export const HALF_SIZE=32
+export const HALF_SIZE=48
+

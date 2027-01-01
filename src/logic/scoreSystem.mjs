@@ -1,6 +1,7 @@
-const OBJECT_POINTS = Object.freeze({
-  crate: 100, barrel: 150, fence: 250, rock: 500, car: 1000, house: 3000
-})
+import {FARM_OBJECTS} from './farmObjects.mjs'
+const OBJECT_POINTS = Object.freeze(Object.fromEntries(
+  Object.entries(FARM_OBJECTS).map(([kind,item])=>[kind,item.points])
+))
 
 function getMultiplier(count) {
   if (count <= 2) return 1
@@ -39,3 +40,4 @@ export function scoreRound(params) {
   if (!Number.isSafeInteger(score)) throw new RangeError('final score is not a safe integer')
   return {distancePoints, destructionPoints, count, multiplier, score}
 }
+

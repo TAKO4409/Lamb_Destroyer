@@ -58,11 +58,11 @@ export function mountScoreHud(root, canvas, initial) {
   layer.className = 'cl004'
   const status = element(layer, 'cl004-panel cl004-status')
   const totalValue = pair(status, '總分')
-  const clearedValue = pair(status, '清空')
+  const clearedValue = pair(status, '必清')
   const track = element(status, 'cl004-track')
   const fill = element(track, 'cl004-fill')
   track.setAttribute('role', 'progressbar')
-  track.setAttribute('aria-label', '地圖清空進度')
+  track.setAttribute('aria-label', '必清物件清空進度')
   track.setAttribute('aria-valuemin', '0')
 
   const result = element(layer, 'cl004-panel cl004-result')
@@ -84,6 +84,7 @@ export function mountScoreHud(root, canvas, initial) {
     fill.style.width = `${total > 0 ? Math.max(0, Math.min(1, cleared / total)) * 100 : 0}%`
     track.setAttribute('aria-valuemax', String(total))
     track.setAttribute('aria-valuenow', String(cleared))
+    track.setAttribute('aria-valuetext', `必清 ${cleared}/${total}`)
   }
 
   function dismiss() {

@@ -1,25 +1,26 @@
 import {getDefaultPitch,getViewPose,stepView} from './logic/viewMath.mjs'
-import {findRescue} from './logic/rescue.mjs'
+import {findRescue} from './logic/rescue.mjs?v=gm012'
 import {normalize} from './core/settings.mjs'
 import {canStartRun,getMaxStamina,getRamCost,stepStamina,spendRam} from './logic/stamina.mjs'
-import {HALF_SIZE} from './logic/mapConfig.mjs'
-import {mountClearHud} from './ui/clearHud.mjs?v=gm010'
+import {generateTerrain,sampleSurface,getSurfaceEffects} from './logic/terrain.mjs'
+import {HALF_SIZE} from './logic/mapConfig.mjs?v=gm012'
+import {mountClearHud} from './ui/clearHud.mjs?v=gm012'
 import {mountShop} from './ui/shop.mjs?v=gm010'
 import {createProgression} from './core/progression.mjs?v=gm010'
-import {mountScoreHud} from './ui/scoreHud.mjs'
-import {scoreRound} from './logic/scoreSystem.mjs'
-import {createRoundTracker} from './logic/roundTracker.mjs'
+import {mountScoreHud} from './ui/scoreHud.mjs?v=gm012'
+import {scoreRound} from './logic/scoreSystem.mjs?v=gm012'
+import {createRoundTracker} from './logic/roundTracker.mjs?v=gm012'
 import {mountDogHud} from './ui/dogHud.mjs?v=gm010'
-import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs?v=gm010'
+import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs?v=gm012'
 import {createFollowCamera} from './camera.mjs?v=gm011'
-import {findSpawn,safeLanding} from './logic/spawn.mjs?v=gm010'
-import {mountImpactHud} from './ui/impactHud.mjs?v=gm010'
-import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=gm010'
+import {findSpawn,safeLanding} from './logic/spawn.mjs?v=gm012'
+import {mountImpactHud} from './ui/impactHud.mjs?v=gm012'
+import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=gm012'
 import {advance} from './core/state.mjs'
 import {normalizeMovement} from './utils/inputMath.mjs'
 import {createController} from './input/controller.mjs?v=ds009'
 import {mountControls} from './ui/controls.mjs?v=gm010'
-import {pasture} from './scene.mjs?v=map1'
+import {pasture} from './scene.mjs?v=gm012'
 
 let activeCleanup = null
 
@@ -66,25 +67,29 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
   let frameId = 0
   releases.push(()=>renderer.renderLists.dispose())
   const canvas=renderer.domElement
-  const {scene,scenery,sheep,dog,marker,shadow,buildTarget}=pasture(T)
+  const seed=Math.floor(Math.random()*4294967296)
+  const mapSeed=seed===previousSeed?(seed+1)>>>0:seed
+  const terrain=generateTerrain({seed:mapSeed,halfSize:HALF_SIZE})
+  const {scene,scenery,sheep,dog,marker,shadow,buildTarget}=pasture(T,terrain)
   releases.push(()=>{
     const resources=new Set()
     scene.traverse(obj=>{
       if(obj.geometry) resources.add(obj.geometry)
+      if(obj.material?.map) resources.add(obj.material.map)
       if(obj.material) resources.add(obj.material)
     })
     for(const resource of resources) resource.dispose()
   })
-  const seed=Math.floor(Math.random()*4294967296)
-  const mapSeed=seed===previousSeed?(seed+1)>>>0:seed
   canvas.dataset.mapSeed=String(mapSeed)
-  const targets=createTargets(mapSeed)
+  const targets=createTargets(mapSeed,terrain)
+  const required=targets.filter(t=>t.requiredForClear!==false)
   const tracker=createRoundTracker(targets,scoreRound)
   let round=null
   const models=targets.map(buildTarget)
   // Reuse a bounded pool. Debris is visual only and never participates in damage.
+  const chipShape=new T.BoxGeometry()
   const chips=Array.from({length:24},()=>{
-    const mesh=new T.Mesh(models[0].children[0].geometry,models[0].children[0].material)
+    const mesh=new T.Mesh(chipShape,new T.MeshLambertMaterial())
     mesh.visible=false
     scene.add(mesh)
     return {mesh,v:new T.Vector3(),life:0}
@@ -94,7 +99,8 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
     for(let k=0;k<count;k++){
       const chip=chips[cursor++%chips.length]
       const angle=k*Math.PI/4
-      chip.mesh.material=model.children[k%model.children.length].material
+      const colors=model.children[0].geometry.attributes.color
+      chip.mesh.material.color.fromBufferAttribute(colors,(k*37)%colors.count)
       chip.mesh.position.copy(origin)
       chip.mesh.position.y=.8
       chip.mesh.scale.set(.17,.12,.3)
@@ -143,7 +149,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
     if(hp===0) hp=maxHp
     noSpace=false
     retry.hidden=true
-    phase=advance(phase,'finish',targets.filter(t=>t.hp>0).length)
+    phase=advance(phase,'finish',required.filter(t=>t.hp>0).length)
     reset()
   }
   document.body.append(retry)
@@ -168,7 +174,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
   document.body.append(scoreRoot)
   releases.push(()=>scoreRoot.remove())
   releases.push(mountScoreHud(scoreRoot,canvas,{
-    rounds:0,totalScore:0,cleared:targets.filter(t=>t.hp===0).length,total:targets.length
+    rounds:0,totalScore:0,cleared:required.filter(t=>t.hp===0).length,total:required.length
   }))
   const dogRoot=document.createElement('div')
   document.body.append(dogRoot)
@@ -427,7 +433,8 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
       }
       const moving=dash>0
       const oldX=p.x, oldZ=p.z
-      p.addScaledVector(direction,moving?effects.dashSpeed*Math.min(dt,dash):dt*strength*(stamina.running && !input.charging?10:6))
+      const ground=getSurfaceEffects(sampleSurface(terrain,p.x,p.z))
+      p.addScaledVector(direction,moving?effects.dashSpeed*Math.min(dt,dash):dt*strength*(stamina.running && !input.charging?10*ground.runMultiplier:6*ground.walkMultiplier))
       p.x=bound(p.x)
       p.z=bound(p.z)
       // Slide along solid props without allowing sheep damage.
@@ -448,7 +455,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
         launch.distance*=effects.distanceMultiplier
         hp=applyDogHit(hp,{type:'ram',charge},maxHp).hpAfter
         round=tracker.begin()
-        moveDog=createFlightMotion(targets,direction,launch,round.recordDistance)
+        moveDog=createFlightMotion(targets,direction,launch,round.recordDistance,terrain)
 
         dash=flight=0
       }
@@ -462,14 +469,14 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
         round.recordHit(hit)
         hp=applyDogHit(hp,{type:'impact',kind:targets[hit.id].kind},maxHp).hpAfter
         showImpact(hit,q)
-        canvas.dispatchEvent(new CustomEvent('lamb:impact',{bubbles:true,detail:{...hit,powerLevel:power}}))
+        canvas.dispatchEvent(new CustomEvent('lamb:impact',{bubbles:true,detail:{...hit,requiredForClear:targets[hit.id].requiredForClear,powerLevel:power}}))
       }
       dog.rotation.x=flight*Math.PI*2/launch.duration
       if(grounded) dog.rotation.x=0
       if(grounded && moveDog.stopped) land()
     } else if(phase==='settle' && !noSpace && (wait-=dt)<=0){
 
-      const remaining=targets.filter(t=>t.hp>0).length
+      const remaining=required.filter(t=>t.hp>0).length
       const nextPhase=advance(phase,'finish',remaining)
       if(nextPhase==='cleared'){
         phase=nextPhase
@@ -504,7 +511,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
     updateDogAnchor()
     arrow.textContent=exploring?'➤':''
     arrow.style.transform='rotate('+(Math.atan2(q.z-p.z,q.x-p.x)+yaw)+'rad)'
-    status.textContent=phase==='cleared'?'牧場清空！':noSpace?'找不到安全位置':exploring?'狗狗 '+p.distanceTo(q).toFixed(1)+' m · '+(dash?'衝刺中':'靠近後衝撞'):
+    status.textContent=phase==='cleared'?'必清物件已清空！':noSpace?'找不到安全位置':exploring?'狗狗 '+p.distanceTo(q).toFixed(1)+' m · '+(dash?'衝刺中':'靠近後衝撞'):
       phase==='flight'?(flight>=launch.duration?'落地滑行中':'命中！狗狗飛行中'):'落地！準備下一次'
     updateShake(dt)
     for(const chip of chips){

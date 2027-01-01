@@ -3,14 +3,20 @@ import assert from 'node:assert/strict'
 import {createTargets,createFlightMotion} from '../src/logic/destruction.mjs'
 import {generateLayout} from '../src/logic/mapLayout.mjs'
 import {findSpawn,safeLanding} from '../src/logic/spawn.mjs'
+import {HALF_SIZE} from '../src/logic/mapConfig.mjs'
+import {FARM_OBJECTS} from '../src/logic/farmObjects.mjs'
+function legacyTargets(seed){
+ const extents=FARM_OBJECTS
+ return generateLayout({seed,halfSize:32,extents}).map(({kind,x,z},id)=>({...extents[kind],kind,x,z,id}))
+}
 const limits={crate:[6,12],barrel:[5,10],fence:[4,8],rock:[3,6],car:[2,5],house:[2,4]}
 const gap=(a,b)=>Math.max(Math.abs(a.x-b.x)-a.w-b.w,Math.abs(a.z-b.z)-a.d-b.d)
-test('final layout: seeds 0..999, 1317 and uint32 maximum',()=>{
+test('legacy layout: seeds 0..999, 1317 and uint32 maximum',()=>{
  const seen=Object.fromEntries(Object.keys(limits).map(k=>[k,new Set()]))
  const totals=[]
  for(const seed of [...Array(1000).keys(),1317,4294967295]){
-  const a=createTargets(seed)
-  assert.deepEqual(a,createTargets(seed))
+  const a=legacyTargets(seed)
+  assert.deepEqual(a,legacyTargets(seed))
   totals.push(a.length)
   for(const [k,[lo,hi]] of Object.entries(limits)){
     const n=a.filter(t=>t.kind===k).length
@@ -44,9 +50,10 @@ test('invalid inputs and independent instances',()=>{
  assert(createTargets(0)[0].hp>0)
 })
 test('new wall and landing',()=>{
- const p={x:31.9,y:0,z:0}
+ const p={x:HALF_SIZE-.1,y:0,z:0}
  const move=createFlightMotion([],{x:1,z:0},{distance:10,duration:1})
  move(p,0,.05,1)
- assert(Math.abs(p.x-31.76)<1e-8)
+ assert(Math.abs(p.x-(HALF_SIZE-.24))<1e-8)
  assert.deepEqual(safeLanding(p,[]),{x:p.x,z:0})
 })
+

@@ -1,5 +1,6 @@
-import {HALF_SIZE} from './logic/mapConfig.mjs'
-export function pasture(T) {
+import {ground,farmProp,bake} from './farmView.mjs'
+import {HALF_SIZE} from './logic/mapConfig.mjs?v=gm012'
+export function pasture(T,terrain) {
   const scene = new T.Scene()
   scene.background = new T.Color(0xa8e1fe)
   scene.fog = new T.Fog(0xa8e1fe,28,68)
@@ -18,7 +19,8 @@ export function pasture(T) {
     parent.add(m)
     return m
   }
-  part(scene,0x8fcf65,0,-.1,0,100,.2,100,box)
+  part(scene,0x8fcf65,0,-.12,0,128,.2,128,box)
+  scene.add(ground(T,terrain))
   const fence=HALF_SIZE+1
   const startOfScenery=scene.children.length
   for(let i=0;i<32;i++){
@@ -38,7 +40,6 @@ export function pasture(T) {
     part(scene,0xe3ad6c,0,.6,s*fence,2*fence,.22,.14,box)
   }
   const scenery=scene.children.slice(startOfScenery)
-  for(let i=0;i<90;i++) part(scene,0x7ac159,(HALF_SIZE-1)*Math.sin(i*31),.001,(HALF_SIZE-1)*Math.cos(i*17),.65,.012,.26)
   function animal(lamb){
     const body=new T.Group()
     scene.add(body)
@@ -64,10 +65,12 @@ export function pasture(T) {
   const shadow=part(scene,0x61964a,0,.02,0,.64,.018,.85)
   const marker=part(scene,0xffb51d,0,0,0,1,1,1,new T.ConeGeometry(.25,.48,5))
   marker.rotation.z=Math.PI
+  const prototypes=new Map()
   function buildTarget(t){
     const g=new T.Group()
     scene.add(g)
     g.position.set(t.x,0,t.z)
+    if(prototypes.has(t.kind)){g.add(prototypes.get(t.kind).clone());return g}
     const wood=0xab5628, trim=0xf1b45c, dark=0x38344c
     const block=(color,x,y,z,w,h,d)=>part(g,color,x,y,z,w,h,d,box)
     switch(t.kind){
@@ -107,7 +110,12 @@ export function pasture(T) {
         }
         break
     }
+    if(!g.children.length) farmProp(T,g,t,part,block)
+    const mesh=bake(T,g)
+    prototypes.set(t.kind,mesh)
+    g.clear().add(mesh)
     return g
   }
   return {scene,scenery,sheep,dog,marker,shadow,buildTarget}
 }
+

@@ -1,15 +1,11 @@
+import {FARM_OBJECTS} from './farmObjects.mjs'
 // DS-011. Reference damage at 10 m/s: 300, 831, 2583 at levels 1, 10, 20.
 // The 19 rounded prices total 51,165 coins. No minimum object level.
 export const MAX_POWER_LEVEL = 20
 
-export const TARGET_HP = Object.freeze({
-  crate: 300,
-  barrel: 400,
-  fence: 600,
-  rock: 1200,
-  car: 2200,
-  house: 4200,
-})
+export const TARGET_HP = Object.freeze(Object.fromEntries(
+  Object.entries(FARM_OBJECTS).map(([kind,item])=>[kind,item.hp])
+))
 
 const POWER_BASE_MULTIPLIER = 1.0
 const POWER_MULTIPLIER_STEP = 0.12
@@ -53,3 +49,4 @@ export function resolveDamage(params) {
   const hpAfter = hp - damage
   return {hpAfter, damage, destroyedNow:hpAfter===0}
 }
+

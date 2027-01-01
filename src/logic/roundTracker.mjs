@@ -1,5 +1,6 @@
 // One tracker per map. A round starts only after an actual ram.
 export function createRoundTracker(targets, scoreRound) {
+  const required=new Set(targets.filter(t=>t.requiredForClear!==false).map(t=>t.id))
   const kinds = new Map(targets.map(t => [t.id, t.kind]))
   const cleared = new Set(targets.filter(t => t.hp === 0).map(t => t.id))
   let active = null
@@ -28,9 +29,10 @@ export function createRoundTracker(targets, scoreRound) {
           for (const id of current.destroyed.keys()) cleared.add(id)
           totalScore += result.score
           rounds++
-          return {...result, rounds,totalScore,cleared:cleared.size,total:kinds.size}
+          return {...result, rounds,totalScore,cleared:[...required].filter(id=>cleared.has(id)).length,total:required.size}
         }
       }
     }
   }
 }
+

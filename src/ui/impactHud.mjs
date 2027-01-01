@@ -8,7 +8,9 @@ const CSS = `
 .cl002 .cl002-card{padding:7px 12px;background:#20193de6;border:1px solid #ffda6399;border-radius:12px}
 .cl002 .cl002-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums}
 .cl002 .cl002-row>*{white-space:nowrap}
+.cl002 .cl002-title{display:flex;align-items:center;gap:5px;min-width:0}
 .cl002 .cl002-name{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.cl002 .cl002-optional{flex:none;padding:0 4px;border:1px solid #ffffff66;border-radius:5px;color:#cfc8e6;font-size:10px;line-height:12px}
 .cl002 .cl002-gold{color:#ffda63}
 .cl002 .cl002-track{height:6px;margin:4px 0;overflow:hidden;background:#ffffff33;border-radius:3px}
 .cl002 .cl002-fill{height:100%;background:#ffda63}
@@ -65,7 +67,7 @@ export function mountImpactHud(root, canvas) {
   }
 
   function onImpact(event) {
-    const {name, damage, hpAfter, maxHp, destroyedNow} = event.detail ?? {}
+    const {name, damage, hpAfter, maxHp, destroyedNow, requiredForClear} = event.detail ?? {}
     if (![damage, hpAfter, maxHp].every(Number.isFinite) || maxHp <= 0) return
 
     while (cards.size >= LIMIT) remove(cards.keys().next().value)
@@ -78,9 +80,14 @@ export function mountImpactHud(root, canvas) {
     fill.style.width = `${hp / maxHp * 100}%`
     track.append(fill)
 
+    const title = element('cl002-title')
+    title.append(element('cl002-name', String(name ?? '')))
+    // 只有明確 false 才是選配；缺欄位視為舊版資料。
+    if (requiredForClear === false) title.append(element('cl002-optional', '選配'))
+
     const card = element('cl002-card')
     card.append(
-      row(element('cl002-name', String(name ?? '')), element('cl002-gold', `傷害 ${damage}`)),
+      row(title, element('cl002-gold', `傷害 ${damage}`)),
       track,
       row(element('', `耐久 ${hp}/${maxHp}`), element('cl002-gold', result))
     )

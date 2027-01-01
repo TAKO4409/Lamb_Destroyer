@@ -1,25 +1,15 @@
-import {HALF_SIZE} from './mapConfig.mjs'
-import {generateLayout} from './mapLayout.mjs'
+import {HALF_SIZE} from './mapConfig.mjs?v=gm012'
+import {generateFarmLayout} from './farmLayout.mjs'
+import {generateTerrain,sampleSurface,getSurfaceEffects} from './terrain.mjs'
+import {FARM_OBJECTS} from './farmObjects.mjs'
 import {PHYSICS,reflectVelocity,beginSlide,stepSlide} from './dogPhysics.mjs'
-import {resolveDamage,TARGET_HP} from './damageSystem.mjs?v=gm010'
+import {resolveDamage,TARGET_HP} from './damageSystem.mjs?v=gm012'
 
-// Horizontal half extents, full height. Dog position is at its feet.
-const types = {
-  crate: ['木箱',.7,.7,1.4],
-  barrel:['木桶',.6,.6,1.5],
-  fence: ['柵欄',1.8,.2,1.4],
-  rock:  ['岩石',1.4,1.2,2.1],
-  car:   ['汽車',2,1,1.7],
-  house: ['房屋',2.4,2,4.8]
-}
-
-const extents=Object.fromEntries(Object.entries(types).map(([kind,[,w,d]])=>[kind,{w,d}]))
-
-export function createTargets(seed){
-  return generateLayout({seed,halfSize:HALF_SIZE,extents}).map(({kind,x,z},id)=>{
-    const [name,w,d,h]=types[kind]
+export function createTargets(seed,terrain=generateTerrain({seed,halfSize:HALF_SIZE})){
+  return generateFarmLayout({terrain}).map(({kind,x,z},id)=>{
+    const {name,w,d,h,requiredForClear}=FARM_OBJECTS[kind]
     const hp=TARGET_HP[kind]
-    return {id,kind,name,hp,maxHp:hp,w,d,h,x,z}
+    return {id,kind,name,hp,maxHp:hp,w,d,h,x,z,requiredForClear}
   })
 }
 
@@ -77,26 +67,27 @@ export function flightHits(targets){
 }
 
 
-// Vertical launch remains ballistic: all current props exceed the maximum arc.
+// Vertical launch remains ballistic: low props may be cleared in flight.
 // Reflect only the incoming normal component; retain most tangential speed.
-export function createFlightMotion(targets,direction,launch,recordDistance=()=>{}){
+export function createFlightMotion(targets,direction,launch,recordDistance=()=>{},terrain=null){
   const sweep=flightHits(targets)
   const speed=launch.distance/launch.duration
   let sliding=false
   let velocity={x:direction.x*speed,z:direction.z*speed}
   const axes=['x','z']
   // Contact fractions describe distance, not elapsed time under friction.
+  let deceleration=PHYSICS.groundDeceleration
   function sampleContact(full,fraction){
     if(fraction>=1) return full
     const target=Math.hypot(full.dx,full.dz)*fraction
     let lo=0, hi=full.elapsed
     for(let i=0;i<36;i++){
       const mid=(lo+hi)/2
-      const point=stepSlide(velocity,mid,PHYSICS.groundDeceleration)
+      const point=stepSlide(velocity,mid,deceleration)
       if(Math.hypot(point.dx,point.dz)<target) lo=mid
       else hi=mid
     }
-    return stepSlide(velocity,lo,PHYSICS.groundDeceleration)
+    return stepSlide(velocity,lo,deceleration)
   }
   function advance(position,height,dt,power,scale=1,grounded=false){
     if(grounded && !sliding){
@@ -107,12 +98,22 @@ export function createFlightMotion(targets,direction,launch,recordDistance=()=>{
     const hits=[]
     for(let pass=0;pass<6 && remaining>1e-9;pass++){
       // Sweep only up to the first wall. A corner can reflect both axes.
-      const slide=grounded && stepSlide(velocity,remaining,PHYSICS.groundDeceleration)
+      // Sample just inside the outgoing cell, including negative travel.
+      const eps=1e-8
+      const cellX=Math.floor(position.x+Math.sign(velocity.x)*eps)
+      const cellZ=Math.floor(position.z+Math.sign(velocity.z)*eps)
+      if(grounded && terrain){
+        const surface=sampleSurface(terrain,cellX,cellZ)
+        deceleration=PHYSICS.groundDeceleration*getSurfaceEffects(surface).slideDecelerationMultiplier
+      }
+      const slide=grounded && stepSlide(velocity,remaining,deceleration)
       const vx=slide ? slide.dx/remaining : velocity.x*scale
       const vz=slide ? slide.dz/remaining : velocity.z*scale
       const wallTime=(x,v)=>v ? Math.max(0,(Math.sign(v)*HALF_SIZE-x)/v) : Infinity
       const tx=wallTime(position.x,vx), tz=wallTime(position.z,vz)
-      const span=Math.min(remaining,tx,tz)
+      const crossing=(p,v,cell)=>v ? (cell+(v>0?1:0)-p)/v : Infinity
+      const edge=slide && terrain ? Math.min(crossing(position.x,vx,cellX),crossing(position.z,vz,cellZ)) : Infinity
+      const span=Math.min(remaining,tx,tz,edge)
       const wallX=tx<=span+1e-10, wallZ=tz<=span+1e-10
       const end={
         x:wallX?Math.sign(vx)*HALF_SIZE:position.x+vx*span,
@@ -143,7 +144,10 @@ export function createFlightMotion(targets,direction,launch,recordDistance=()=>{
         velocity=reflectVelocity(velocity,[axis],PHYSICS.objectRestitution,PHYSICS.tangentRetention)
       } else {
         Object.assign(position,end)
-        if(!wallX && !wallZ) break
+        if(!wallX && !wallZ){
+          if(span===edge && slide && (velocity.x || velocity.z)) continue
+          break
+        }
         const normals=wallX && wallZ ? axes : [wallX?'x':'z']
         velocity=reflectVelocity(velocity,normals,PHYSICS.wallRestitution,PHYSICS.tangentRetention)
       }

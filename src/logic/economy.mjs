@@ -1,10 +1,10 @@
-import {MAX_POWER_LEVEL,getPowerCost,getPowerMultiplier} from './damageSystem.mjs?v=gm010'
+import {MAX_POWER_LEVEL,getPowerCost,getPowerMultiplier} from './damageSystem.mjs?v=gm012'
 import {MAX_STAMINA_LEVEL,getMaxStamina,getStaminaCost} from './stamina.mjs'
 const DESTROY_DIVISOR = 25
 const MILLS_PER_COIN = 1000
 const INCOME_STEP_MILLS = 30
 const INCOME_BASE_MILLS = 1000
-import {MAX_DOG_HP_LEVEL,getMaxDogHp,getDogHpCost} from './dogFlight.mjs?v=gm010'
+import {MAX_DOG_HP_LEVEL,getMaxDogHp,getDogHpCost} from './dogFlight.mjs?v=gm012'
 
 export const MAX_LEVELS = Object.freeze({
   speed: 4, force: 4, power: MAX_POWER_LEVEL, income: 10, stamina: MAX_STAMINA_LEVEL, dogHp: MAX_DOG_HP_LEVEL,

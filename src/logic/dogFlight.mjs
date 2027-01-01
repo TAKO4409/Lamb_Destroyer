@@ -1,3 +1,4 @@
+import {FARM_OBJECTS} from './farmObjects.mjs'
 /** DS-003. Units: metres, seconds and HP. */
 export function getLaunch(charge) {
   if (!Number.isFinite(charge)) throw new RangeError('Invalid charge')
@@ -47,7 +48,9 @@ export function getDogHpCost(level) {
   return cost
 }
 
-const IMPACT_COST = Object.freeze({crate:2, barrel:3, fence:5, rock:10, car:15, house:20})
+const IMPACT_COST = Object.freeze(Object.fromEntries(
+  Object.entries(FARM_OBJECTS).map(([kind,item])=>[kind,item.impactCost])
+))
 
 export function applyDogHit(hp, event, maxHp = 100) {
   if (!Number.isSafeInteger(maxHp) || maxHp < 100 || maxHp > 200 || maxHp % 10 !== 0) {
@@ -70,3 +73,4 @@ export function applyDogHit(hp, event, maxHp = 100) {
   const hpAfter = Math.max(0,hp-cost)
   return {hpAfter, hpLost:hp-hpAfter, depleted:hpAfter===0}
 }
+

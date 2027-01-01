@@ -13,7 +13,7 @@ canvas{display:block;touch-action:none}
 <div id="menu"></div><div id="hud" hidden><span id="arrow"></span><span id="status">牧場載入中…</span></div>
 <div id="rotate">請把手機橫放</div><div id="controls"></div>
 <script type="module">
-import {mountMenu} from './src/ui/menu.mjs?v=gm011'
+import {mountMenu} from './src/ui/menu.mjs?v=gm012'
 import {readSettings,normalize,saveSettings} from './src/core/settings.mjs'
 import {createMusic} from './src/music.mjs'
 const status = document.querySelector('#status')
@@ -53,7 +53,7 @@ const menu=mountMenu(root,state(),{
     render()
     music.set(session.settings.volume)
     try {
-      const {start}=await import('./src/main.mjs?v=gm011')
+      const {start}=await import('./src/main.mjs?v=gm012')
       if(!window.THREE) await load('https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js')
         .catch(()=>load('https://unpkg.com/three@0.160.0/build/three.min.js'))
       if(closed) return

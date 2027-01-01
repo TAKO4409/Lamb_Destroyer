@@ -4,7 +4,7 @@ const STATS = [
   ['totalScore', '本圖分數'],
   ['earnedCoins', '累計獲幣'],
   ['rounds', '有效衝撞回合'],
-  ['cleared', '破壞件數']
+  ['cleared', '必清物件']
 ]
 
 // z-index 15：蓋住遊戲 HUD，但低於商店遮罩（20）。
@@ -18,6 +18,7 @@ const CSS = `
 .cl007 .cl007-stat{min-width:0;padding:7px 8px;background:#2d2252;border:1px solid #ffffff26;border-radius:12px}
 .cl007 dt{color:#cfc8e6}
 .cl007 dd{margin:0;color:#ffda63;font-size:20px;line-height:26px;overflow-wrap:anywhere}
+.cl007 .cl007-note{margin:8px 0 0;color:#cfc8e6;font-size:12px;line-height:17px}
 .cl007 .cl007-actions{display:flex;gap:10px;margin-top:12px}
 .cl007 button{flex:1;min-height:48px;margin:0;border:1px solid #ffffff55;border-radius:12px;background:#38255b;color:#fff;font:700 16px/20px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 .cl007 button.cl007-refresh{border-color:#ffda63;background:#ffda63;color:#20193d}
@@ -67,6 +68,9 @@ export function mountClearHud(root, actions) {
     element(stat, 'dt', '', label)
     return [key, element(stat, 'dd')]
   }))
+  const note = element(dialog, 'p', 'cl007-note', '樹、灌木、作物群為選配，可以保留。')
+  note.id = 'cl007-note'
+  dialog.setAttribute('aria-describedby', note.id)
   const row = element(dialog, 'div', 'cl007-actions')
   const shop = element(row, 'button', 'cl007-shop', '前往商店')
   const refresh = element(row, 'button', 'cl007-refresh', '刷新牧場')
