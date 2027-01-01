@@ -3,7 +3,7 @@ const mounted = new WeakMap()
 const WIDTH = 96, HEIGHT = 26, GAP = 4
 const HINT_HALF = 175, HINT_BOTTOM = 58 // 頂部中央方向提示的保留區
 // 固定在角落的面板；血條遇到時往下讓開，避免蓋住分數或被按鈕擋住。
-const CORNER_PANELS = '.cl004-status,.cl005-entry,.cl008-gear'
+const CORNER_PANELS = '.cl004-status,.cl004-finish,.cl005-entry,.cl008-gear'
 const CORNER_REACH = 180 // 面板最低處以下不必量測
 
 const CSS = `
