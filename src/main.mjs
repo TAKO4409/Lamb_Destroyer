@@ -253,6 +253,13 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
 
   let lost=false, shopping=false
   session.game={
+    orientationChanged(){
+      if(stopped) return
+      unmountControls()
+      reset()
+      if(!session.portrait && !paused && !shopping && !lost && phase!=='cleared')
+        unmountControls=mountControls(controls,input,canvas)
+    },
     pause(){
       if(stopped || shopping || paused || lost || phase==='cleared') return false
       rescueAllowed=phase==='explore' && !dash && !input.charging && !walking
@@ -346,7 +353,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
   }
   function onRestored(){
     if(!lost || stopped) return
-    if(!paused && !shopping && phase!=='cleared') unmountControls=mountControls(controls,input,canvas)
+    if(!session.portrait && !paused && !shopping && phase!=='cleared') unmountControls=mountControls(controls,input,canvas)
     lost=false
     resize()
     reset()
@@ -393,7 +400,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
   }
   function frame(now){
     if(stopped || lost) return
-    if(paused || shopping || document.hidden){
+    if(session.portrait || paused || shopping || document.hidden){
       previous=0
       frameId=requestAnimationFrame(frame)
       return

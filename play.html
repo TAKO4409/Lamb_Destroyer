@@ -5,13 +5,16 @@
 <style>
 body{margin:0;background:#172538;color:white;font:bold 15px system-ui;overflow:hidden;user-select:none}
 canvas{display:block;touch-action:none}
-#hud,#rotate{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#20193de0;border-radius:22px;padding:9px 18px;white-space:nowrap;pointer-events:none;z-index:2}
+#hud{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#20193de0;border-radius:22px;padding:9px 18px;white-space:nowrap;pointer-events:none;z-index:2}
 #arrow{display:inline-block;color:#ffda63;margin-right:10px}
-#rotate{display:none;top:22%}
-@media(orientation:portrait){#rotate{display:block}}
+#rotate{display:none}
+@media (orientation:portrait) and (pointer:coarse){
+  body>:not(#rotate){display:none!important}
+  #rotate{position:fixed;inset:0;display:grid;place-items:center;text-align:center}
+}
 </style>
 <div id="menu"></div><div id="hud" hidden><span id="arrow"></span><span id="status">牧場載入中…</span></div>
-<div id="rotate">請把手機橫放</div><div id="controls"></div>
+<div id="rotate" role="status">請將手機橫放後繼續</div><div id="controls"></div>
 <script type="module">
 import {mountMenu} from './src/ui/menu.mjs?v=gm012'
 import {readSettings,normalize,saveSettings} from './src/core/settings.mjs'
@@ -32,28 +35,30 @@ const root=document.querySelector('#menu')
 const music=createMusic()
 let screen='title', notice='', busy=false, cleanup=null, closed=false
 const historyStack=[]
-const session={settings:readSettings(),game:null,blocked(value){root.hidden=value}}
+const portrait=matchMedia('(orientation:portrait) and (pointer:coarse)')
+const session={get portrait(){return portrait.matches},settings:readSettings(),game:null,blocked(value){root.hidden=value}}
 function state(){
   return {screen,notice,inGame:!!cleanup,settings:session.settings,canRescue:session.game?.canRescue()??false}
 }
-function render(){menu.update(state())}
+function render(){menu?.update(state())}
 function open(next){
-  if(busy || closed || root.hidden) return
+  if(portrait.matches || busy || closed || root.hidden) return
   if(screen==='play' && !session.game?.pause()) return
   historyStack.push(screen)
   screen=next
   notice=''
   render()
 }
-const menu=mountMenu(root,state(),{
+let menu=null
+const actions={
   async start(){
-    if(busy || closed || screen!=='title') return
+    if(portrait.matches || busy || closed || screen!=='title') return
     busy=true
     notice='牧場載入中…'
     render()
     music.set(session.settings.volume)
     try {
-      const {start}=await import('./src/main.mjs?v=gm013')
+      const {start}=await import('./src/main.mjs?v=gm014')
       if(!window.THREE) await load('https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js')
         .catch(()=>load('https://unpkg.com/three@0.160.0/build/three.min.js'))
       if(closed) return
@@ -88,12 +93,31 @@ const menu=mountMenu(root,state(),{
     notice=session.game.rescue(actor)?(actor==='dog'?'狗狗':'小羊')+'已移至安全位置':'附近沒有安全位置'
     render()
   }
-})
+}
+function orientationChanged(){
+  if(closed) return
+  if(!portrait.matches && !menu) menu=mountMenu(root,state(),actions)
+  session.game?.orientationChanged()
+}
+function blockPortraitKeys(event){
+  if(!portrait.matches) return
+  event.stopImmediatePropagation()
+  if(!event.metaKey && !event.ctrlKey) event.preventDefault()
+}
+window.addEventListener('keydown',blockPortraitKeys,true)
+window.addEventListener('keyup',blockPortraitKeys,true)
+portrait.addEventListener('change',orientationChanged)
+window.addEventListener('pageshow',orientationChanged)
+orientationChanged()
 window.addEventListener('pagehide',event=>{
   if(event.persisted) return
   closed=true
   cleanup?.()
-  menu.cleanup()
+  portrait.removeEventListener('change',orientationChanged)
+  window.removeEventListener('pageshow',orientationChanged)
+  window.removeEventListener('keydown',blockPortraitKeys,true)
+  window.removeEventListener('keyup',blockPortraitKeys,true)
+  menu?.cleanup()
   music.dispose()
 })
 </script></html>
