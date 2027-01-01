@@ -70,6 +70,30 @@ const CSS = `
   .cl008 .cl008-toast{top:calc(162px + env(safe-area-inset-top,0px));left:auto;right:calc(10px + env(safe-area-inset-right,0px))}
 }
 @media(prefers-reduced-motion:reduce){.cl008 button{transition:none}.cl008 button:active:not([aria-disabled=true]){transform:none}}
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)) and (min-width:900px) and (min-height:600px) and (orientation:landscape){
+  .cl008{font-size:17px;line-height:24px}
+  .cl008 .cl008-gear{top:calc(72px + env(safe-area-inset-top,0px));min-height:48px;padding:0 12px;font-size:16px}
+  .cl008 .cl008-toast{top:calc(72px + env(safe-area-inset-top,0px));left:calc(88px + env(safe-area-inset-left,0px));max-width:280px;font-size:14px;line-height:20px}
+  .cl008 .cl008-title{padding-right:calc(5vw + env(safe-area-inset-right,0px))}
+  .cl008 .cl008-menu{width:min(440px,40%);min-width:340px;gap:16px;padding:28px 30px 34px}
+  .cl008 h1{font-size:56px}
+  .cl008 .cl008-en{font-size:17px}
+  .cl008 .cl008-menu button{min-height:60px;font-size:21px}
+  .cl008 .cl008-panel{max-width:920px}
+  .cl008 .cl008-head{padding:12px 18px}
+  .cl008 h2{font-size:26px;line-height:32px}
+  .cl008 h3{font-size:19px}
+  .cl008 .cl008-body{padding:18px 20px 22px}
+  .cl008 .cl008-grid{gap:16px}
+  .cl008 .cl008-group{padding:14px 16px 18px}
+  .cl008 .cl008-panel button{min-height:52px}
+  .cl008 .cl008-reason{font-size:14px}
+  .cl008 .cl008-body section p{line-height:27px}
+}
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)) and (orientation:portrait){
+  .cl008 .cl008-gear{top:calc(60px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));right:auto}
+  .cl008 .cl008-toast{top:calc(60px + env(safe-area-inset-top,0px));left:calc(70px + env(safe-area-inset-left,0px));right:auto}
+}
 `
 
 export function mountMenu(root, initial, actions) {

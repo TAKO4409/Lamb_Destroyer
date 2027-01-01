@@ -27,6 +27,16 @@ const CSS = `
   .cl004 .cl004-status{top:calc(58px + env(safe-area-inset-top,0px))}
   .cl004 .cl004-result{left:8px;right:8px;bottom:calc(158px + env(safe-area-inset-bottom,0px))}
 }
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)){
+  .cl004 .cl004-result{left:calc(164px + env(safe-area-inset-left,0px));right:calc(190px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+}
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)) and (min-width:900px) and (min-height:600px) and (orientation:landscape){
+  .cl004{font-size:16px;line-height:22px}
+  .cl004 .cl004-status{min-width:190px;padding:8px 14px}
+  .cl004 .cl004-track{height:6px;margin-top:4px}
+  .cl004 .cl004-result{max-width:360px;padding:10px 16px}
+  .cl004 .cl004-score{font-size:28px;line-height:32px}
+}
 `
 
 export function mountScoreHud(root, canvas, initial) {

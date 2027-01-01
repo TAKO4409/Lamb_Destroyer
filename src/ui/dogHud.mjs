@@ -24,6 +24,15 @@ const CSS = `
 @media(orientation:portrait){
   .cl003 .cl003-charge{left:8px;right:8px;bottom:calc(188px + env(safe-area-inset-bottom,0px))}
 }
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)){
+  .cl003 .cl003-hp{padding:1px 6px 2px;font-size:13px;line-height:13px}
+  .cl003 .cl003-hptrack{height:6px}
+  .cl003 .cl003-charge{left:calc(164px + env(safe-area-inset-left,0px));right:calc(190px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+}
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)) and (min-width:900px) and (min-height:600px) and (orientation:landscape){
+  .cl003 .cl003-charge{max-width:320px;padding:9px 16px 11px;font-size:17px;line-height:24px}
+  .cl003 .cl003-track{height:12px;margin-top:5px}
+}
 `
 
 export function mountDogHud(root, canvas) {

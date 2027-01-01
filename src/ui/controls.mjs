@@ -31,6 +31,17 @@ const CSS = `
 .cl001 .cl001-value{font-size:10px;line-height:12px}
 .cl001 .cl001-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(prefers-reduced-motion:reduce){.cl001 .cl001-ram.cl001-active{transform:none}}
+.cl001 .cl001-keys{display:none}
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)){
+  .cl001 .cl001-stick{display:none}
+  .cl001 .cl001-run{left:calc(24px + env(safe-area-inset-left,0px));right:auto;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:112px;height:112px;font-size:18px;line-height:20px;pointer-events:none}
+  .cl001 .cl001-icon{width:42px;height:42px}
+  .cl001 .cl001-value{font-size:15px;line-height:18px}
+  .cl001 .cl001-ram{right:calc(24px + env(safe-area-inset-right,0px));width:150px;height:76px;border-radius:18px;font-size:22px;line-height:28px;pointer-events:none}
+  .cl001 .cl001-cost{font-size:15px;line-height:20px}
+  .cl001 .cl001-keys{position:absolute;left:calc(24px + env(safe-area-inset-left,0px));bottom:calc(160px + env(safe-area-inset-bottom,0px));width:230px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px 10px;padding:9px 12px;background:#20193de6;border:1px solid #ffda6399;border-radius:12px;color:#fff;font-size:13px;font-weight:600;line-height:18px}
+  .cl001 .cl001-keys kbd{padding:0 6px;border:1px solid #ffffff66;border-radius:6px;color:#ffda63;font:inherit;text-align:center;white-space:nowrap}
+}
 `
 
 export function mountControls(root, input, canvas) {
@@ -46,6 +57,7 @@ export function mountControls(root, input, canvas) {
 <img class="cl001-icon" alt="" draggable="false" hidden><img class="cl001-icon" alt="" draggable="false" hidden>
 <span class="cl001-mode">走路</span><span class="cl001-value"></span></button>
 <div class="cl001-ram" role="button" aria-label="衝撞"><span class="cl001-ramtext">衝撞</span><span class="cl001-cost"></span></div>
+<div class="cl001-keys" role="note" aria-label="鍵盤與滑鼠操作"><kbd>WASD</kbd><span>移動</span><kbd>Shift</kbd><span>切換走路／跑步</span><kbd>空白鍵</kbd><span>按住蓄力，放開衝撞</span><kbd>滑鼠拖曳</kbd><span>轉動視角</span></div>
 <div class="cl001-live" role="status"></div>`
   root.style.pointerEvents = 'none'
   root.appendChild(layer)

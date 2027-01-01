@@ -10,13 +10,18 @@ canvas{display:block;touch-action:none}
 #rotate{display:none}
 @media (orientation:portrait) and (pointer:coarse){
   body>:not(#rotate){display:none!important}
-  #rotate{position:fixed;inset:0;display:grid;place-items:center;text-align:center}
+  #rotate{position:fixed;inset:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(20px + env(safe-area-inset-top,0px)) calc(20px + env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) calc(20px + env(safe-area-inset-left,0px));background:#20193d;text-align:center}
+  #rotate p{margin:0;color:#ffda63;font-size:24px;line-height:32px}
+  #rotate small{color:#cfc8e6;font-size:14px;line-height:20px}
+}
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)) and (min-width:900px) and (min-height:600px) and (orientation:landscape){
+  #hud{font-size:17px;padding:10px 22px}
 }
 </style>
 <div id="menu"></div><div id="hud" hidden><span id="arrow"></span><span id="status">牧場載入中…</span></div>
-<div id="rotate" role="status">請將手機橫放後繼續</div><div id="controls"></div>
+<div id="rotate" role="status"><p>請將手機橫放後繼續</p><small>若畫面沒有轉動，請關閉直向鎖定</small></div><div id="controls"></div>
 <script type="module">
-import {mountMenu} from './src/ui/menu.mjs?v=gm012'
+import {mountMenu} from './src/ui/menu.mjs?v=gm014'
 import {readSettings,normalize,saveSettings} from './src/core/settings.mjs'
 import {createMusic} from './src/music.mjs'
 const status = document.querySelector('#status')

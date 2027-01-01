@@ -35,7 +35,22 @@ const CSS=`.cl005,.cl005 *{box-sizing:border-box;-webkit-user-select:none;user-s
 @media(min-width:620px) and (orientation:landscape){.cl005 .cl005-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(orientation:portrait){.cl005 .cl005-entry{top:calc(112px + env(safe-area-inset-top,0px))}.cl005 .cl005-toasts{top:calc(160px + env(safe-area-inset-top,0px))}}
 @media(max-height:340px){.cl005 .cl005-head{padding-top:2px;padding-bottom:2px}.cl005 .cl005-card{gap:2px;padding:5px 9px}}
-@media(prefers-reduced-motion:reduce){.cl005 button{transition:none}.cl005 button:active:not([aria-disabled=true]){transform:none}}`
+@media(prefers-reduced-motion:reduce){.cl005 button{transition:none}.cl005 button:active:not([aria-disabled=true]){transform:none}}
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)) and (min-width:900px) and (min-height:600px) and (orientation:landscape){
+  .cl005{font-size:17px;line-height:24px}
+  .cl005 .cl005-entry{height:52px;max-width:230px;font-size:18px;padding:0 8px 0 14px}
+  .cl005 .cl005-toasts{top:calc(128px + env(safe-area-inset-top,0px));width:230px;font-size:14px;line-height:19px}
+  .cl005 .cl005-dialog{max-width:1040px}
+  .cl005 .cl005-head{padding:12px 16px 12px 24px}
+  .cl005 .cl005-title{font-size:26px;line-height:32px}
+  .cl005 .cl005-balance{font-size:21px}
+  .cl005 .cl005-close{min-width:88px;height:48px}
+  .cl005 .cl005-body{padding:16px}
+  .cl005 .cl005-grid{gap:14px}
+  .cl005 .cl005-card{gap:10px;padding:18px}
+  .cl005 .cl005-name{font-size:20px}
+  .cl005 .cl005-buy{min-height:54px}
+}`
 
 export function mountShop(root,initial,actions){
   mounted.get(root)?.()

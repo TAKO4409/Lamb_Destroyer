@@ -25,6 +25,13 @@ const CSS = `
   .cl002 .cl002-track{margin:1px 0}
   .cl002 .cl002-name{font-size:13px}
 }
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)) and (min-width:900px) and (min-height:600px) and (orientation:landscape){
+  .cl002{top:calc(92px + env(safe-area-inset-top,0px));width:280px;font-size:15px;line-height:20px}
+  .cl002 .cl002-name{font-size:17px}
+}
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)) and (orientation:portrait){
+  .cl002{top:calc(114px + env(safe-area-inset-top,0px))}
+}
 `
 
 export function mountImpactHud(root, canvas) {
