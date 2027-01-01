@@ -1,5 +1,6 @@
+import {DOG_HEIGHT,SHEEP_RADIUS,RAM_REACH} from './logic/actorSize.mjs'
 import {getDefaultPitch,getViewPose,stepView} from './logic/viewMath.mjs'
-import {findRescue} from './logic/rescue.mjs?v=gm012'
+import {findRescue} from './logic/rescue.mjs?v=gm013'
 import {normalize} from './core/settings.mjs'
 import {canStartRun,getMaxStamina,getRamCost,stepStamina,spendRam} from './logic/stamina.mjs'
 import {generateTerrain,sampleSurface,getSurfaceEffects} from './logic/terrain.mjs'
@@ -8,19 +9,19 @@ import {mountClearHud} from './ui/clearHud.mjs?v=gm012'
 import {mountShop} from './ui/shop.mjs?v=gm010'
 import {createProgression} from './core/progression.mjs?v=gm010'
 import {mountScoreHud} from './ui/scoreHud.mjs?v=gm012'
-import {scoreRound} from './logic/scoreSystem.mjs?v=gm012'
+import {scoreRound} from './logic/scoreSystem.mjs?v=gm013'
 import {createRoundTracker} from './logic/roundTracker.mjs?v=gm012'
 import {mountDogHud} from './ui/dogHud.mjs?v=gm010'
-import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs?v=gm012'
-import {createFollowCamera} from './camera.mjs?v=gm011'
-import {findSpawn,safeLanding} from './logic/spawn.mjs?v=gm012'
+import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs?v=gm013'
+import {createFollowCamera} from './camera.mjs?v=gm013'
+import {findSpawn,safeLanding} from './logic/spawn.mjs?v=gm013'
 import {mountImpactHud} from './ui/impactHud.mjs?v=gm012'
-import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=gm012'
+import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=gm013'
 import {advance} from './core/state.mjs'
 import {normalizeMovement} from './utils/inputMath.mjs'
 import {createController} from './input/controller.mjs?v=ds009'
 import {mountControls} from './ui/controls.mjs?v=gm010'
-import {pasture} from './scene.mjs?v=gm012'
+import {pasture} from './scene.mjs?v=gm013'
 
 let activeCleanup = null
 
@@ -370,7 +371,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
   const anchor=new T.Vector3()
   function updateDogAnchor(){
     camera.updateMatrixWorld()
-    anchor.set(q.x,q.y+1.85,q.z).project(camera)
+    anchor.set(q.x,q.y+DOG_HEIGHT+.21,q.z).project(camera)
     const visible=Math.abs(anchor.x)<=1 && Math.abs(anchor.y)<=1 && Math.abs(anchor.z)<=1
     canvas.dispatchEvent(new CustomEvent('lamb:dogAnchor',{detail:{
       visible,x:visible?(anchor.x+1)*innerWidth/2:0,y:visible?(1-anchor.y)*innerHeight/2:0
@@ -440,15 +441,18 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
       // Slide along solid props without allowing sheep damage.
       const intendedZ=p.z
       p.z=oldZ
-      if(targets.some(t=>occupied(t,p,.48))) p.x=oldX
+      if(targets.some(t=>occupied(t,p,SHEEP_RADIUS))) p.x=oldX
       p.z=intendedZ
-      if(targets.some(t=>occupied(t,p,.48))) p.z=oldZ
+      if(targets.some(t=>occupied(t,p,SHEEP_RADIUS))) p.z=oldZ
       walking=p.x!==oldX || p.z!==oldZ
       stamina=stepStamina({...stamina,level:progression.staminaLevel,dt,
         moving:p.x!==oldX || p.z!==oldZ,phase:moving?'dash':input.charging?'charge':'explore'})
       dash=Math.max(0,dash-dt)
       // A second ram may begin less than one frame away from the stopped dog.
-      if(moving && p.distanceTo(q)<1.55 && (q.x-oldX)*direction.x+(q.z-oldZ)*direction.z>=0){
+      const dx=p.x-oldX, dz=p.z-oldZ
+      const along=Math.max(0,Math.min(1,((q.x-oldX)*dx+(q.z-oldZ)*dz)/(dx*dx+dz*dz||1)))
+      const gap=Math.hypot(q.x-oldX-dx*along,q.z-oldZ-dz*along)
+      if(moving && gap<RAM_REACH && (q.x-oldX)*direction.x+(q.z-oldZ)*direction.z>=0){
         if((q.x-p.x)*direction.x+(q.z-p.z)*direction.z<0) p.set(oldX,0,oldZ)
         phase=advance(phase,'hit')
         launch=getLaunch(charge)
@@ -507,7 +511,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
     const mode=cameraMode()
     const first=mode==='first'
     sheep.visible=!first
-    follow.update(focus,exploring?p:q,getViewPose({mode,yaw,pitch:pitches[mode]}),dt,first)
+    follow.update(focus,exploring?p:q,getViewPose({mode,yaw,pitch:pitches[mode]}),dt,first,mode)
     updateDogAnchor()
     arrow.textContent=exploring?'➤':''
     arrow.style.transform='rotate('+(Math.atan2(q.z-p.z,q.x-p.x)+yaw)+'rad)'

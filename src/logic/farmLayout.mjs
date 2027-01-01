@@ -1,5 +1,5 @@
 // DS-014: R1 placement, R2 small farm weights and R3 large farm allocation.
-import { FARM_OBJECTS } from './farmObjects.mjs'
+import { FARM_OBJECTS } from './farmObjects.mjs?v=gm013'
 import { sampleSurface } from './terrain.mjs'
 
 const ALL_KINDS = Object.keys(FARM_OBJECTS)

@@ -37,6 +37,8 @@ test('all targets can break at Lv.1',()=>{
    t.hp=1
    const p={x:t.x-t.w-1,z:t.z,y:0}
    const move=createFlightMotion([t],{x:1,z:0},{distance:10,duration:1})
+   assert.deepEqual(move(p,0,.05,1),[])
+   assert.equal(t.hp,1)
    assert(move(p,0,.05,1)[0].destroyedNow)
  }
 })
@@ -51,3 +53,4 @@ test('toggle is consumed once',()=>{
  assert(input.read().toggleRun)
  input.dispose()
 })
+

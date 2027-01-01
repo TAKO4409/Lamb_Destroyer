@@ -1,10 +1,11 @@
 import {HALF_SIZE} from './mapConfig.mjs?v=gm012'
-import {generateFarmLayout} from './farmLayout.mjs'
+import {generateFarmLayout} from './farmLayout.mjs?v=gm013'
 import {generateTerrain,sampleSurface,getSurfaceEffects} from './terrain.mjs'
-import {FARM_OBJECTS} from './farmObjects.mjs'
+import {FARM_OBJECTS} from './farmObjects.mjs?v=gm013'
 import {PHYSICS,reflectVelocity,beginSlide,stepSlide} from './dogPhysics.mjs'
-import {resolveDamage,TARGET_HP} from './damageSystem.mjs?v=gm012'
+import {resolveDamage,TARGET_HP} from './damageSystem.mjs?v=gm013'
 
+import {DOG_HEIGHT,DOG_RADIUS} from './actorSize.mjs'
 export function createTargets(seed,terrain=generateTerrain({seed,halfSize:HALF_SIZE})){
   return generateFarmLayout({terrain}).map(({kind,x,z},id)=>{
     const {name,w,d,h,requiredForClear}=FARM_OBJECTS[kind]
@@ -13,7 +14,7 @@ export function createTargets(seed,terrain=generateTerrain({seed,halfSize:HALF_S
   })
 }
 
-export function occupied(t,p,r=.6){
+export function occupied(t,p,r=DOG_RADIUS){
   return t.hp>0 && Math.abs(t.x-p.x)<=t.w+r && Math.abs(t.z-p.z)<=t.d+r
 }
 
@@ -21,7 +22,7 @@ export function occupied(t,p,r=.6){
 function entry(t,a,b){
   let lo=0, hi=1, face=null, sign=0
   for(const [axis,min,max] of [
-    ['x',t.x-t.w-.6,t.x+t.w+.6],['z',t.z-t.d-.6,t.z+t.d+.6],['y',-1.5,t.h]
+    ['x',t.x-t.w-DOG_RADIUS,t.x+t.w+DOG_RADIUS],['z',t.z-t.d-DOG_RADIUS,t.z+t.d+DOG_RADIUS],['y',-DOG_HEIGHT,t.h]
   ]){
     const delta=b[axis]-a[axis]
     if(!delta){
@@ -48,7 +49,7 @@ export function flightHits(targets){
     const contacts=[]
     for(const t of targets){
       if(!t.hp) continue
-      if(!occupied(t,a) || a.y>t.h || a.y< -1.5) touching.delete(t.id)
+      if(!occupied(t,a) || a.y>t.h || a.y< -DOG_HEIGHT) touching.delete(t.id)
       const contact=entry(t,a,b)
       if(contact && !touching.has(t.id)) contacts.push({t,...contact})
     }

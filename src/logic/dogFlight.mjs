@@ -1,4 +1,4 @@
-import {FARM_OBJECTS} from './farmObjects.mjs'
+import {FARM_OBJECTS} from './farmObjects.mjs?v=gm013'
 /** DS-003. Units: metres, seconds and HP. */
 export function getLaunch(charge) {
   if (!Number.isFinite(charge)) throw new RangeError('Invalid charge')

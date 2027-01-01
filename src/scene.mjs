@@ -1,5 +1,6 @@
-import {ground,farmProp,bake} from './farmView.mjs'
+import {ground,farmProp,bake} from './farmView.mjs?v=gm013'
 import {HALF_SIZE} from './logic/mapConfig.mjs?v=gm012'
+import {SHEEP_HEIGHT,DOG_HEIGHT} from './logic/actorSize.mjs'
 export function pasture(T,terrain) {
   const scene = new T.Scene()
   scene.background = new T.Color(0xa8e1fe)
@@ -59,10 +60,12 @@ export function pasture(T,terrain) {
       if(lamb) part(body,0xffdb90,s*.45,1.3,-.69,1,1,1,new T.TorusGeometry(.23,.09,7,18,5)).rotation.y=s*1.3
     }
     part(body,0xfff6e6,0,.98,.73,.19,lamb?.2:.4,.18).rotation.x=.65
+    const bounds=new T.Box3().setFromObject(body,true)
+    body.scale.setScalar((lamb?SHEEP_HEIGHT:DOG_HEIGHT)/(bounds.max.y-bounds.min.y))
     return body
   }
   const sheep=animal(true),dog=animal(false)
-  const shadow=part(scene,0x61964a,0,.02,0,.64,.018,.85)
+  const shadow=part(scene,0x61964a,0,.02,0,.37,.018,.48)
   const marker=part(scene,0xffb51d,0,0,0,1,1,1,new T.ConeGeometry(.25,.48,5))
   marker.rotation.z=Math.PI
   const prototypes=new Map()
@@ -112,6 +115,13 @@ export function pasture(T,terrain) {
     }
     if(!g.children.length) farmProp(T,g,t,part,block)
     const mesh=bake(T,g)
+    // Fit the baked prototype once, including wheels, trim and roof overhang.
+    const geo=mesh.geometry
+    geo.computeBoundingBox()
+    const size=geo.boundingBox.getSize(new T.Vector3())
+    const center=geo.boundingBox.getCenter(new T.Vector3())
+    geo.translate(-center.x,-geo.boundingBox.min.y,-center.z)
+    geo.scale(2*t.w/size.x,t.h/size.y,2*t.d/size.z)
     prototypes.set(t.kind,mesh)
     g.clear().add(mesh)
     return g

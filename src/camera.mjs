@@ -31,20 +31,20 @@ export function createFollowCamera(T, camera, obstacles) {
     }
   }
 
-  function update(focus, subject, pose, dt, first) {
+  function update(focus, subject, pose, dt, first, mode) {
     aim.copy(focus)
-    aim.y += .7
+    aim.y += .48
     if(first){
       for(const entry of entries) fade(entry,1)
       camera.position.copy(subject)
-      camera.position.y+=1.15
+      camera.position.y+=.75
       camera.lookAt(aim.copy(camera.position).add(pose.direction))
       return
     }
-    offset.copy(pose.offset)
+    offset.copy(pose.offset).multiplyScalar(mode==='overhead' ? .9 : .78)
     // Test the full boom even during zoom, so the camera never hunts.
     ray.origin.copy(subject)
-    ray.origin.y += .85
+    ray.origin.y += .55
     ray.direction.copy(aim).add(offset).sub(ray.origin)
     const distance = ray.direction.length()
     ray.direction.normalize()

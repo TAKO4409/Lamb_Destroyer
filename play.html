@@ -53,7 +53,7 @@ const menu=mountMenu(root,state(),{
     render()
     music.set(session.settings.volume)
     try {
-      const {start}=await import('./src/main.mjs?v=gm012')
+      const {start}=await import('./src/main.mjs?v=gm013')
       if(!window.THREE) await load('https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js')
         .catch(()=>load('https://unpkg.com/three@0.160.0/build/three.min.js'))
       if(closed) return

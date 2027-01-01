@@ -40,13 +40,21 @@ export function farmProp(T,g,t,part,block){
     case 'tractor':
     case 'trailer': {
       const tractor=kind==='tractor', paint=tractor?0x418257:0x527cad
+      // Local proportions before the complete vehicle is fitted to its collider.
+      const w=tractor?1.2:1.4, d=tractor ? .9 : .7
       block(paint,0,.52,0,2*w,.34,1.3*d)
       if(tractor){
         block(0x98d9e1,-.52,1,0,.84,.78,1.05)
         block(paint,-.52,1.42,0,1,.15,1.22)
         block(0x63ad52,.55,.81,0,1.22,.38,.98)
         block(metal,.85,1.15,-.31,.11,.57,.11)
-        block(cream,1.18,.81,0,.04,.17,.78)
+        block(metal,1.17,.79,0,.06,.28,.76)
+        for(const s of [-1,1]){
+          block(cream,1.21,.85,s*.31,.04,.12,.13)
+          for(const x of [-.9,-.15]) block(metal,x,1.13,s*.53,.05,.52,.05)
+          block(paint,-.69,.96,s*.73,.91,.06,.37)
+        }
+        for(let i=-2;i<=2;i++) block(0x9aaab1,1.21,.76,i*.075,.02,.18,.025)
       } else {
         for(const s of [-1,1]){
           block(wood,0,.83,s*d*.85,2*w,.34,.12)
@@ -64,17 +72,18 @@ export function farmProp(T,g,t,part,block){
     case 'chickenCoop':
     case 'cowshed': {
       const color=kind==='barn'?0xc84c38:kind==='cowshed'?0x578b98:0xe69d40
-      block(color,0,h*.35,0,w*2,h*.7,d*2)
-      const rise=.28*h
+      const eave=kind==='cowshed' ? h*.86 : h*.7
+      block(color,0,eave/2,0,w*2,eave,d*2)
+      const rise=h-eave-.06
       for(const s of [-1,1]){
-        block(metal,s*w*.5,h*.84,0,Math.hypot(w,rise)+.1,.12,2*d+.15).rotation.z=-s*Math.atan2(rise,w)
-        block(cream,s*w*.46,h*.32,d,.09,h*.64,.09)
+        block(metal,s*w*.5,eave+rise/2,0,Math.hypot(w,rise)+.1,.12,2*d+.15).rotation.z=-s*Math.atan2(rise,w)
+        block(cream,s*w*.46,eave*.48,d,.09,eave*.96,.09)
         block(0x384952,s*w*.73,h*.42,d,.32*w,h*.21,.05)
-        block(cream,0,h*.29,d+.07,Math.hypot(.8*w,.5*h),.07,.05).rotation.z=s*Math.atan2(.5*h,.8*w)
+        block(cream,0,eave*.465,d+.07,Math.hypot(.8*w,.83*eave),.07,.05).rotation.z=s*Math.atan2(.83*eave,.8*w)
       }
-      block(wood,0,h*.31,d,.86*w,h*.62,.08)
-      block(cream,0,h*.64,d,w,.09,.12)
-      for(let i=1;i<=5;i++) block(color,0,h*.7+(i-.5)*rise/5,0,2*w*(1-i/6),rise/5,d*2)
+      block(wood,0,eave*.465,d,.9*w,eave*.93,.08)
+      block(cream,0,eave*.95,d,w,.09,.12)
+      for(let i=1;i<=5;i++) block(color,0,eave+(i-.5)*rise/5,0,2*w*(1-i/6),rise/5,d*2)
       break
     }
     case 'tree':

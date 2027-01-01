@@ -1,6 +1,7 @@
 import {HALF_SIZE} from './mapConfig.mjs?v=gm012'
+import {DOG_RADIUS,SHEEP_RADIUS} from './actorSize.mjs'
 const SPAWN_LIMIT=HALF_SIZE-6
-import {occupied} from './destruction.mjs?v=gm012'
+import {occupied} from './destruction.mjs?v=gm013'
 
 export function findSpawn(sheep, targets, random=Math.random){
   function safe(x,z){
@@ -30,12 +31,12 @@ export function safeLanding(point, targets){
     return Math.abs(p.x)<=HALF_SIZE && Math.abs(p.z)<=HALF_SIZE && !targets.some(t=>occupied(t,p,r))
   }
   function reachable(p){
-    if(!free(p,.65)) return false
+    if(!free(p,DOG_RADIUS+.05)) return false
     for(let i=0;i<16;i++){
       const angle=i*Math.PI/8
       let clear=true
       for(let k=1;k<=10;k++){
-        if(!free({x:p.x+.3*k*Math.cos(angle),z:p.z+.3*k*Math.sin(angle)},.48)){
+        if(!free({x:p.x+.3*k*Math.cos(angle),z:p.z+.3*k*Math.sin(angle)},SHEEP_RADIUS)){
           clear=false
           break
         }
