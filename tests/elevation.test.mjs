@@ -34,6 +34,14 @@ for(const h of [32,48])test('101 maps halfSize '+h,()=>{
     assert.equal(f.heights.length,(4*h+1)**2)
     assert.equal(f.water.length,4*h*h)
     assert.ok(f.heights.every(Number.isFinite))
+    // Include banks, the outer transition and spawn/pad seams (seeds 70 and 83).
+    const stride=f.gridSize+1
+    let peak=0
+    for(let i=0;i<f.heights.length;i++){
+      if(i%stride) peak=Math.max(peak,Math.abs(f.heights[i]-f.heights[i-1]))
+      if(i>=stride) peak=Math.max(peak,Math.abs(f.heights[i]-f.heights[i-stride]))
+    }
+    assert.ok(peak<=.20+1e-9,JSON.stringify({h,seed,peak}))
     for(const x of [-100,-h,0,h,100])for(const z of [-100,-h,0,h,100])sample(f,x,z)
     const dry=new Set()
     for(const {x,z,w,d} of [...footprints,{x:.5,z:2,w:2.5,d:5}]){

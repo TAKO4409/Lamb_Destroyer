@@ -101,6 +101,7 @@ export function generateElevation(options) {
 
   // Rebuild connected basins after drainage. Exposed edges include new pad borders.
   const wet=(x,z)=>x>=-h&&x<h&&z>=-h&&z<h&&!dry[cell(x,z)]&&cells[cell(x,z)]==='puddle'
+  const basins=[]
   const seen=new Uint8Array(n*n)
   const dirs=[[1,0],[-1,0],[0,1],[0,-1]]
   for(let z=-h;z<h;z++) for(let x=-h;x<h;x++) {
@@ -140,15 +141,56 @@ export function generateElevation(options) {
         queue.push(u)
       }
     }
-    // Anchor the graded bed to the final lowest bank, keeping water below every edge.
     const depth=0.08+hash2(x,z,seed)*0.1
-    for(const [v,d] of distance) {
-      if(!d||owner[v]>=0) continue
+    const bed=[]
+    for(const [v,d] of distance) if(d && owner[v]<0){
       const t=d/maxDepth
-      heights[v]=level-depth*t*t*(3-2*t)
+      bed.push([v,depth*t*t*(3-2*t)])
     }
-    for(const [a,b] of block) water[cell(a,b)]=level
+    basins.push({shore,bed,block,level})
+    for(const [v,drop] of bed) heights[v]=level-drop
   }
+  // Propagate a grade limit in both axes. Each pass bounds the drop from
+  // any low point by its Manhattan distance, without wrapping between rows.
+  const fixed=[]
+  for(let i=0;i<owner.length;i++) if(owner[i]>=0) fixed.push([i,root(owner[i])])
+  // Resolve pad heights as groups (including spawn), never per corner.
+  // Keep the same depth profile when an adjacent bank changes the water level.
+  const step=.19
+  const cap=new Float64Array(heights.length)
+  for(let pass=0;pass<16;pass++){
+    cap.set(heights)
+    const relax=(v,u)=>{cap[v]=Math.min(cap[v],cap[u]+step)}
+    for(let i=0;i<cap.length;i++){
+      if(i%stride) relax(i,i-1)
+      if(i>=stride) relax(i,i-stride)
+    }
+    for(let i=cap.length-1;i>=0;i--){
+      if((i+1)%stride) relax(i,i+1)
+      if(i+stride<cap.length) relax(i,i+stride)
+    }
+    let changed=false
+    for(let i=0;i<cap.length;i++) heights[i]=cap[i]
+    for(const [v,id] of fixed) if(cap[v]<levels[id]-1e-9){
+      levels[id]=cap[v]
+      changed=true
+    }
+    for(const [v,id] of fixed){
+      heights[v]=levels[id]
+    }
+    for(const basin of basins){
+      const {bed,shore}=basin
+      let level=basin.level
+      for(const v of shore) level=Math.min(level,heights[v])
+      for(const [v,drop] of bed) level=Math.min(level,cap[v]+drop)
+      if(basin.level-level>1e-9) changed=true
+      basin.level=level
+      for(const [v,drop] of bed) heights[v]=level-drop
+    }
+    if(!changed) break
+  }
+  for(const {block,level} of basins)
+    for(const [a,b] of block) water[cell(a,b)]=level
   return {halfSize:h,size:n,resolution:2,gridSize,heights,water}
 }
 

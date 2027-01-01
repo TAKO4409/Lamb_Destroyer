@@ -1,4 +1,4 @@
-import {FARM_OBJECTS} from './farmObjects.mjs?v=gm016'
+import {FARM_OBJECTS} from './farmObjects.mjs?v=gm016r1'
 // DS-011. Reference damage at 10 m/s: 300, 831, 2583 at levels 1, 10, 20.
 // The 19 rounded prices total 51,165 coins. No minimum object level.
 export const MAX_POWER_LEVEL = 20

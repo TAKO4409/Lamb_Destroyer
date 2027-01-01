@@ -1,8 +1,8 @@
-import {ground,farmProp,bake} from './farmView.mjs?v=gm016'
-import {HALF_SIZE} from './logic/mapConfig.mjs?v=gm016'
-import {SHEEP_HEIGHT,DOG_HEIGHT} from './logic/actorSize.mjs?v=gm016'
-import {sampleElevation} from './logic/elevation.mjs?v=gm016'
-import {createLandmark} from './landmarks.mjs?v=gm016'
+import {ground,farmProp,bake} from './farmView.mjs?v=gm016r1'
+import {HALF_SIZE} from './logic/mapConfig.mjs?v=gm016r1'
+import {SHEEP_HEIGHT,DOG_HEIGHT} from './logic/actorSize.mjs?v=gm016r1'
+import {sampleElevation} from './logic/elevation.mjs?v=gm016r1'
+import {createLandmark} from './landmarks.mjs?v=gm016r1'
 export function pasture(T,terrain,field) {
   const scene = new T.Scene()
   scene.background = new T.Color(0xa8e1fe)

@@ -1,4 +1,4 @@
-import {MAX_LEVELS,getEffects,getUpgradeCost,settleReward,buyUpgrade} from '../logic/economy.mjs?v=gm016'
+import {MAX_LEVELS,getEffects,getUpgradeCost,settleReward,buyUpgrade} from '../logic/economy.mjs?v=gm016r1'
 
 const KEY='lamb.economy.v1'
 const labels={speed:'衝刺速度',force:'衝撞力道',power:'破壞力',income:'破壞收益',stamina:'體力上限',dogHp:'狗狗生命上限'}
