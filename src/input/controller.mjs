@@ -29,8 +29,9 @@ export function createController(normalizeMovement, target = window, clock = () 
     pending = false
   }
   function press(e) {
-    if (e.ctrlKey || e.altKey || e.metaKey || e.target?.closest?.('input,textarea,button,[contenteditable]')) return
+    if (e.ctrlKey || e.altKey || e.metaKey || e.target?.closest?.('input,textarea,select,[contenteditable]')) return
     if (e.code === 'Space') {
+      if (e.target?.closest?.('button')) return
       e.preventDefault()
       if (!e.repeat) begin('key')
     }

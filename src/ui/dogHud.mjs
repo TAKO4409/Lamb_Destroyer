@@ -2,6 +2,9 @@
 const mounted = new WeakMap()
 const WIDTH = 96, HEIGHT = 26, GAP = 4
 const HINT_HALF = 175, HINT_BOTTOM = 58 // 頂部中央方向提示的保留區
+// 固定在角落的面板；血條遇到時往下讓開，避免蓋住分數或被按鈕擋住。
+const CORNER_PANELS = '.cl004-status,.cl005-entry,.cl008-gear'
+const CORNER_REACH = 180 // 面板最低處以下不必量測
 
 const CSS = `
 .cl003,.cl003 *{box-sizing:border-box;pointer-events:none;-webkit-user-select:none;user-select:none}
@@ -124,8 +127,20 @@ export function mountDogHud(root, canvas) {
       if (minY - y > 12) x = Math.max(minX, Math.min(maxX, point.x - 34 - WIDTH))
     }
     y = Math.max(minY, y)
+    if (y < insets.top + CORNER_REACH) y = belowPanels(x, y)
     const next = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`
     if (next !== placed) anchor.style.transform = placed = next
+  }
+
+  function belowPanels(x, y) {
+    const boxes = [...doc.querySelectorAll(CORNER_PANELS)]
+      .map(node => node.getBoundingClientRect())
+      .filter(box => box.width && x < box.right + GAP && x + WIDTH > box.left - GAP)
+      .sort((a, b) => a.top - b.top)
+    for (const box of boxes) {
+      if (y < box.bottom + GAP && y + HEIGHT > box.top - GAP) y = box.bottom + GAP
+    }
+    return y
   }
 
   function onAnchor(event) {
