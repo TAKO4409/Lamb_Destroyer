@@ -1,6 +1,6 @@
 // DS-017: reserve blade clearance separately from solid tower geometry.
-import { FARM_OBJECTS } from './farmObjects.mjs?v=gm015'
-import { sampleSurface } from './terrain.mjs'
+import { FARM_OBJECTS } from './farmObjects.mjs?v=gm015r1'
+import { sampleSurface } from './terrain.mjs?v=gm015r1'
 
 const ALL_KINDS = Object.keys(FARM_OBJECTS).filter(k=>k!=='windmill'&&k!=='scarecrow')
 const EXTRA_LIMITS_BY_HALF = {

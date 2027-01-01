@@ -35,3 +35,14 @@ test('scarecrow roll stays independent of layout and within 4–6 percent',()=>{
   assert.equal(shouldSpawnScarecrow(44),true)
   assert.equal(shouldSpawnScarecrow(0),false)
 })
+
+test('footprint blocks ground movement but a flight above the roof clears it',async()=>{
+  const {occupied}=await import('../src/logic/destruction.mjs')
+  const t={id:0,hp:150,w:.6,d:.4,h:.5,baseY:.35,x:0,z:0}
+  assert.equal(occupied(t,{x:0,z:0}),true)
+  const sweep=flightHits([t])
+  const pass=y=>sweep({x:-2,z:0,y},{x:2,z:0,y},.4,1)
+  assert.equal(pass(.86).length,0)
+  assert.equal(pass(.84).length,1)
+  assert.equal(occupied(t,{x:0,z:0}),false)
+})
