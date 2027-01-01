@@ -31,7 +31,7 @@ export function createFollowCamera(T, camera, obstacles) {
     }
   }
 
-  function update(focus, subject, pose, dt, first, mode) {
+  function update(focus, subject, pose, dt, first, mode, floorAt) {
     aim.copy(focus)
     aim.y += .48
     if(first){
@@ -58,6 +58,13 @@ export function createFollowCamera(T, camera, obstacles) {
       // Static map. Only the damage tilt can change an obstacle's bounds.
       if (entry.tilt !== root.rotation.z) {
         box.setFromObject(root).expandByScalar(.55)
+        // A fixed full sweep avoids flicker as the blades turn.
+        if(root.userData.rotor){
+          const {x,y}=root.position
+          box.min.x=x-4.55
+          box.max.x=x+4.55
+          box.max.y=y+12.55
+        }
         entry.tilt = root.rotation.z
       }
       const blocked = box.containsPoint(ray.origin) ||
@@ -71,6 +78,7 @@ export function createFollowCamera(T, camera, obstacles) {
     }
     zoom += (desired-zoom)*(1-Math.exp(-dt*(desired<zoom ? 12 : 5)))
     camera.position.copy(aim).addScaledVector(offset,zoom)
+    if(floorAt) camera.position.y=Math.max(camera.position.y,floorAt(camera.position.x,camera.position.z)+.32)
     camera.lookAt(aim)
   }
 

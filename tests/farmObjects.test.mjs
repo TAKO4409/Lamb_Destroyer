@@ -5,14 +5,14 @@ import {createTargets} from '../src/logic/destruction.mjs'
 import {applyDogHit} from '../src/logic/dogFlight.mjs'
 import {scoreRound} from '../src/logic/scoreSystem.mjs'
 
-test('farm catalog is immutable and only vegetation is optional',()=>{
+test('farm catalog is immutable and vegetation and scarecrow is optional',()=>{
   assert.ok(Object.isFrozen(objects))
-  assert.equal(Object.keys(objects).length,16)
+  assert.equal(Object.keys(objects).length,18)
   const zones=new Set(['storage','residence','machinery','livestock','nature','crops'])
   for(const [kind,t] of Object.entries(objects)){
     assert.ok(Object.isFrozen(t)&&Object.isFrozen(t.zones))
     assert.ok(t.zones.length && t.zones.every(z=>zones.has(z)))
-    assert.equal(t.requiredForClear,!['tree','bush','cropPatch'].includes(kind))
+    assert.equal(t.requiredForClear,!['tree','bush','cropPatch','scarecrow'].includes(kind))
     for(const v of [t.w,t.d,t.h]) assert.ok(Number.isFinite(v)&&v>0)
     for(const v of [t.hp,t.points,t.impactCost]) assert.ok(Number.isSafeInteger(v)&&v>0)
   }

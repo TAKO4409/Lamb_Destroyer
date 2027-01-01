@@ -51,3 +51,18 @@ test('crossing grass to puddle or mud and reflecting at farm boundary',()=>{
     }
   }
 })
+
+test('windmill required, rare scarecrow optional, both score once',()=>{
+  const targets=createTargets(44)
+  const mill=targets.find(t=>t.kind==='windmill'), rare=targets.find(t=>t.kind==='scarecrow')
+  assert.equal(mill.w,2.4)
+  for(const t of [mill,rare]){
+    const round=createRoundTracker([mill,rare],scoreRound).begin()
+    for(let i=0;i<2;i++)round.recordHit({id:t.id,destroyedNow:true})
+    const result=round.finish()
+    assert.equal(result.total,1)
+    assert.equal(result.cleared,t===mill?1:0)
+    assert.equal(result.destructionPoints,t===mill?3000:5000)
+    assert.equal(applyDogHit(100,{type:'impact',kind:t.kind}).hpLost,t===mill?25:6)
+  }
+})

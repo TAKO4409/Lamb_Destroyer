@@ -1,7 +1,7 @@
 // One terrain texture, with z increasing down the canvas.
-export function ground(T,terrain){
+export function ground(T,terrain,field){
   const colors={grass:'#94ce63',path:'#e3bd81',soil:'#a97146',mud:'#80533c',
-    hay:'#e6c451',puddle:'#62c3d9',field:'#bc8750',gravel:'#b2aaa0'}
+    hay:'#e6c451',puddle:'#895c41',field:'#bc8750',gravel:'#b2aaa0'}
   const canvas=document.createElement('canvas')
   const n=terrain.size, unit=16
   canvas.width=canvas.height=n*unit
@@ -10,7 +10,7 @@ export function ground(T,terrain){
     const x=i%n*unit,z=Math.floor(i/n)*unit
     ctx.fillStyle=colors[kind]
     ctx.fillRect(x,z,unit,unit)
-    ctx.fillStyle=kind==='puddle'?'#e0ffffab':kind==='hay'?'#fff1a0':'#492a151f'
+    ctx.fillStyle=kind==='hay'?'#fff1a0':'#492a151f'
     if(kind==='field') ctx.fillRect(x,z+7,unit,3)
     for(let j=0;j<4;j++){
       const a=(i*17+j*7)%12,b=((i*31+j*13)>>>1)%14
@@ -19,9 +19,31 @@ export function ground(T,terrain){
   })
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
-  const plane=new T.Mesh(new T.PlaneGeometry(n,n),new T.MeshLambertMaterial({map}))
-  plane.rotation.x=-Math.PI/2
-  return plane
+  const group=new T.Group()
+  const g=field.gridSize, stride=g+1
+  const geo=new T.PlaneGeometry(n,n,g,g)
+  geo.rotateX(-Math.PI/2)
+  const pos=geo.attributes.position, indices=[], water=[]
+  field.heights.forEach((y,i)=>pos.setY(i,y))
+  for(let z=0;z<g;z++) for(let x=0;x<g;x++){
+    const a=z*stride+x,b=a+1,c=a+stride,d=c+1
+    // Match sampleElevation's NW-SE diagonal. Depth testing trims the water at the bank.
+    indices.push(a,c,d,a,d,b)
+    const y=field.water[(z>>1)*n+(x>>1)]
+    if(y!==null) for(const i of [a,c,d,a,d,b]) water.push(pos.getX(i),y-.0002,pos.getZ(i))
+  }
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  group.add(new T.Mesh(geo,new T.MeshLambertMaterial({map})))
+  if(water.length){
+    const surface=new T.BufferGeometry()
+    surface.setAttribute('position',new T.Float32BufferAttribute(water,3))
+    surface.computeVertexNormals()
+    group.add(new T.Mesh(surface,new T.MeshPhongMaterial({
+      color:0x42c6d1,specular:0xc4ffff,shininess:24,transparent:true,opacity:.8,depthWrite:false
+    })))
+  }
+  return group
 }
 
 export function farmProp(T,g,t,part,block){

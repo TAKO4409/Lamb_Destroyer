@@ -1,8 +1,8 @@
-// DS-014: R1 placement, R2 small farm weights and R3 large farm allocation.
-import { FARM_OBJECTS } from './farmObjects.mjs?v=gm013'
+// DS-017: reserve blade clearance separately from solid tower geometry.
+import { FARM_OBJECTS } from './farmObjects.mjs?v=gm015'
 import { sampleSurface } from './terrain.mjs'
 
-const ALL_KINDS = Object.keys(FARM_OBJECTS)
+const ALL_KINDS = Object.keys(FARM_OBJECTS).filter(k=>k!=='windmill'&&k!=='scarecrow')
 const EXTRA_LIMITS_BY_HALF = {
   32: { crate:2, barrel:2, fence:1, rock:1, car:1, house:1,
     hayBale:2, hayStack:1, tractor:1, trailer:1, barn:1,
@@ -11,7 +11,7 @@ const EXTRA_LIMITS_BY_HALF = {
     hayBale:7, hayStack:6, tractor:3, trailer:3, barn:3,
     chickenCoop:5, cowshed:3, tree:12, bush:12, cropPatch:12 }
 }
-const TOTAL_TARGET_BY_HALF = {32:{min:16,max:32},48:{min:60,max:100}}
+const TOTAL_TARGET_BY_HALF = {32:{min:17,max:32},48:{min:60,max:100}}
 const EXTRA_WEIGHT_BY_HALF = {
   32: { crate:3, barrel:3, fence:2, rock:2, car:1, house:1,
     hayBale:3, hayStack:2, tractor:1, trailer:1, barn:1,
@@ -32,13 +32,11 @@ function mulberry32(seed) {
   }
 }
 
-function buildTasks(halfSize, rand) {
+function buildTasks(halfSize, rand,totalTarget,rare) {
   const limits = EXTRA_LIMITS_BY_HALF[halfSize]
   const weights = EXTRA_WEIGHT_BY_HALF[halfSize]
-  const {min,max} = TOTAL_TARGET_BY_HALF[halfSize]
-  const totalTarget = min + Math.floor(rand() * (max - min + 1))
   const counts = Object.fromEntries(ALL_KINDS.map(kind => [kind,1]))
-  let remaining = totalTarget - ALL_KINDS.length
+  let remaining = Math.max(0,totalTarget-17-Number(rare))
   const capacity = ALL_KINDS.reduce((sum,k) => sum + limits[k],0)
   if (remaining > capacity) throw new RangeError('Insufficient farm allocation capacity')
 
@@ -90,6 +88,7 @@ function canPlace(candidate,placed,terrain) {
     for (let gx=Math.floor(x-w); gx<=Math.floor(x+w-1e-9); gx++) {
       if (gx>=-2 && gx<=2 && gz>=-3 && gz<=6) return false
       if (sampleSurface(terrain,gx+.5,gz+.5)==='path') return false
+      if (['windmill','scarecrow'].includes(candidate.kind) && sampleSurface(terrain,gx+.5,gz+.5)==='puddle') return false
     }
   }
   for (const p of placed) {
@@ -102,34 +101,54 @@ export function generateFarmLayout({terrain}={}) {
   if (!terrain || !Number.isInteger(terrain.seed) || terrain.seed<0 || terrain.seed>4294967295 ||
       ![32,48].includes(terrain.halfSize) || !Array.isArray(terrain.zones))
     throw new RangeError('Invalid farm terrain')
-  const rand = mulberry32(terrain.seed ^ 0x9e3779b9)
-  const placed = []
-  for (const {kind,required} of buildTasks(terrain.halfSize,rand)) {
-    const {w,d,zones} = FARM_OBJECTS[kind]
+  const rare=shouldSpawnScarecrow(terrain.seed)
+  const {min,max}=TOTAL_TARGET_BY_HALF[terrain.halfSize]
+  const rand=mulberry32(terrain.seed ^ 0x9e3779b9)
+  const target=min+Math.floor(rand()*(max-min+1))
+  const tasks=[{kind:'windmill',required:true}]
+  if(rare) tasks.push({kind:'scarecrow',required:true})
+  tasks.push(...buildTasks(terrain.halfSize,rand,target,rare))
+  for(let attempt=0;attempt<8;attempt++){
+    const result=place(tasks,terrain,rand)
+    if(result && result.length>=min) return result
+  }
+  throw new RangeError('Farm placement exhausted for seed '+terrain.seed)
+}
+
+function place(tasks,terrain,rand){
+  const placed=[]
+  for (const {kind,required} of tasks) {
+    const obj=FARM_OBJECTS[kind]
+    const w=obj.clearance??obj.w, d=obj.clearance??obj.d, zones=obj.zones
     const options = terrain.zones.filter(zone => zones.includes(zone.kind))
     if (!options.length) throw new RangeError('No applicable zone for '+kind)
-    const first = options.splice(Math.floor(rand()*options.length),1)[0]
+    for(let i=options.length-1;i>0;i--){
+      const j=Math.floor(rand()*(i+1))
+      ;[options[i],options[j]]=[options[j],options[i]]
+    }
     let found = null
     function tryPoint(x,z) {
       const candidate = {kind,x,z,w,d}
       if (canPlace(candidate,placed,terrain)) found = candidate
     }
-    // Representatives may fall back to another compatible zone.
-    for (const zone of required ? [first,...options] : [first]) {
+
+    for (const zone of options) {
       const minX=zone.minX+w, maxX=zone.maxX-w
       const minZ=zone.minZ+d, maxZ=zone.maxZ-d
       if (maxX<=minX || maxZ<=minZ) continue
-      if (zone===first) {
-        for (let i=0; i<200 && !found; i++)
-          tryPoint(minX+rand()*(maxX-minX),minZ+rand()*(maxZ-minZ))
-      }
+      for (let i=0; i<200 && !found; i++)
+        tryPoint(minX+rand()*(maxX-minX),minZ+rand()*(maxZ-minZ))
       for (let z=minZ; z<=maxZ && !found; z++)
         for (let x=minX; x<=maxX && !found; x++) tryPoint(x,z)
       if (found) break
     }
     if (found) placed.push(found)
-    else if (required) throw new RangeError('Unable to place required '+kind)
+    else if (required) return null
   }
   if (!allAccessible(placed,terrain.halfSize)) throw new RangeError('Farm access blocked')
   return placed.map(({kind,x,z}) => ({kind,x,z}))
+}
+export function shouldSpawnScarecrow(seed){
+ if(!Number.isInteger(seed)||seed<0||seed>4294967295) throw new RangeError()
+ return mulberry32(seed^0x5ca4ec20)()<.05
 }

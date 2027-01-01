@@ -1,4 +1,4 @@
-// DS-014-R1. w/d are horizontal half extents, h is full height.
+// DS-017. w/d are horizontal half extents, h is full height.
 export const FARM_OBJECTS = Object.freeze({
   crate: Object.freeze({
     name: '木箱',
@@ -112,4 +112,6 @@ export const FARM_OBJECTS = Object.freeze({
     requiredForClear: false,
     zones: Object.freeze(['crops']),
   }),
-});
+windmill:Object.freeze({name:'風車',w:2.4,d:2.4,h:10,clearance:4.4,hubHeight:8,bladeRadius:4,hp:6000,impactCost:25,points:3000,requiredForClear:true,zones:Object.freeze(['crops','storage'])}),
+scarecrow:Object.freeze({name:'稻草人',w:.5,d:.3,h:1.8,hp:800,impactCost:6,points:5000,requiredForClear:false,zones:Object.freeze(['crops'])}),
+})

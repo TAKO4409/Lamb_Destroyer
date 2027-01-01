@@ -1,9 +1,9 @@
 import {HALF_SIZE} from './mapConfig.mjs?v=gm012'
-import {generateFarmLayout} from './farmLayout.mjs?v=gm013'
+import {generateFarmLayout} from './farmLayout.mjs?v=gm015'
 import {generateTerrain,sampleSurface,getSurfaceEffects} from './terrain.mjs'
-import {FARM_OBJECTS} from './farmObjects.mjs?v=gm013'
+import {FARM_OBJECTS} from './farmObjects.mjs?v=gm015'
 import {PHYSICS,reflectVelocity,beginSlide,stepSlide} from './dogPhysics.mjs'
-import {resolveDamage,TARGET_HP} from './damageSystem.mjs?v=gm013'
+import {resolveDamage,TARGET_HP} from './damageSystem.mjs?v=gm015'
 
 import {DOG_HEIGHT,DOG_RADIUS} from './actorSize.mjs'
 export function createTargets(seed,terrain=generateTerrain({seed,halfSize:HALF_SIZE})){
@@ -22,7 +22,7 @@ export function occupied(t,p,r=DOG_RADIUS){
 function entry(t,a,b){
   let lo=0, hi=1, face=null, sign=0
   for(const [axis,min,max] of [
-    ['x',t.x-t.w-DOG_RADIUS,t.x+t.w+DOG_RADIUS],['z',t.z-t.d-DOG_RADIUS,t.z+t.d+DOG_RADIUS],['y',-DOG_HEIGHT,t.h]
+    ['x',t.x-t.w-DOG_RADIUS,t.x+t.w+DOG_RADIUS],['z',t.z-t.d-DOG_RADIUS,t.z+t.d+DOG_RADIUS],['y',(t.baseY??0)-DOG_HEIGHT,(t.baseY??0)+t.h]
   ]){
     const delta=b[axis]-a[axis]
     if(!delta){
@@ -49,7 +49,7 @@ export function flightHits(targets){
     const contacts=[]
     for(const t of targets){
       if(!t.hp) continue
-      if(!occupied(t,a) || a.y>t.h || a.y< -DOG_HEIGHT) touching.delete(t.id)
+      if(!occupied(t,a) || a.y>(t.baseY??0)+t.h || a.y<(t.baseY??0)-DOG_HEIGHT) touching.delete(t.id)
       const contact=entry(t,a,b)
       if(contact && !touching.has(t.id)) contacts.push({t,...contact})
     }
@@ -70,7 +70,7 @@ export function flightHits(targets){
 
 // Vertical launch remains ballistic: low props may be cleared in flight.
 // Reflect only the incoming normal component; retain most tangential speed.
-export function createFlightMotion(targets,direction,launch,recordDistance=()=>{},terrain=null){
+export function createFlightMotion(targets,direction,launch,recordDistance=()=>{},terrain=null,floorAt=null){
   const sweep=flightHits(targets)
   const speed=launch.distance/launch.duration
   let sliding=false
@@ -91,6 +91,7 @@ export function createFlightMotion(targets,direction,launch,recordDistance=()=>{
     return stepSlide(velocity,lo,deceleration)
   }
   function advance(position,height,dt,power,scale=1,grounded=false){
+    // Height is clearance above local terrain; collision operates in world space.
     if(grounded && !sliding){
       velocity=beginSlide(velocity,PHYSICS.landingRetention)
       sliding=true
@@ -120,6 +121,10 @@ export function createFlightMotion(targets,direction,launch,recordDistance=()=>{
         x:wallX?Math.sign(vx)*HALF_SIZE:position.x+vx*span,
         z:wallZ?Math.sign(vz)*HALF_SIZE:position.z+vz*span,
         y:position.y+(height-position.y)*span/remaining
+      }
+      if(floorAt){
+        const clearance=position.y-floorAt(position.x,position.z)
+        end.y=floorAt(end.x,end.z)+clearance+(height-clearance)*span/remaining
       }
       const proportion=span/remaining
       const speedAt=slide ? fraction=>{
@@ -154,7 +159,7 @@ export function createFlightMotion(targets,direction,launch,recordDistance=()=>{
       }
     }
     advance.stopped=grounded && velocity.x===0 && velocity.z===0
-    position.y=height
+    position.y=height+(floorAt?.(position.x,position.z)??0)
     return hits
   }
   return advance

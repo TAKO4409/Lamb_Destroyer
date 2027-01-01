@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {generateTerrain} from '../src/logic/terrain.mjs'
 import {FARM_OBJECTS as catalog} from '../src/logic/farmObjects.mjs'
-import {generateFarmLayout} from '../src/logic/farmLayout.mjs'
+import {generateFarmLayout,shouldSpawnScarecrow} from '../src/logic/farmLayout.mjs'
 
 function checkItem(p,items,t) {
   const {x,z,w,d,zones}=p
@@ -13,6 +13,7 @@ function checkItem(p,items,t) {
   for(let i=Math.floor(x-w);i<x+w-1e-9;i++) for(let j=Math.floor(z-d);j<z+d-1e-9;j++){
     assert.ok(i< -2 || i>2 || j< -3 || j>6)
     assert.notEqual(t.cells[(j+h)*t.size+i+h],'path')
+    if(['windmill','scarecrow'].includes(p.kind)) assert.notEqual(t.cells[(j+h)*t.size+i+h],'puddle')
   }
   const others=items.filter(q=>p!==q)
   assert.ok(others.every(q=>Math.max(Math.abs(x-q.x)-w-q.w,Math.abs(z-q.z)-d-q.d)>=1.5-1e-8))
@@ -23,7 +24,7 @@ function checkItem(p,items,t) {
 }
 
 for(const halfSize of [32,48]) test('farm placement 101 seeds halfSize '+halfSize,()=>{
-  const kinds=Object.keys(catalog)
+  const kinds=Object.keys(catalog).filter(k=>!['windmill','scarecrow'].includes(k))
   const counts=kinds.map(()=>new Set())
   const totals=[],required=[],optional=[]
   for(const seed of [...Array(100).keys(),4294967295]){
@@ -32,6 +33,8 @@ for(const halfSize of [32,48]) test('farm placement 101 seeds halfSize '+halfSiz
     const result=generateFarmLayout({terrain})
     assert.deepEqual(result,generateFarmLayout({terrain}))
     assert.equal(JSON.stringify(terrain),snapshot)
+    assert.equal(result.filter(p=>p.kind==='windmill').length,1)
+    assert.equal(result.filter(p=>p.kind==='scarecrow').length,+shouldSpawnScarecrow(seed))
     const items=result.map(p=>({...p,...catalog[p.kind]}))
     for(const item of items) checkItem(item,items,terrain)
     kinds.forEach((kind,i)=>counts[i].add(items.filter(p=>p.kind===kind).length))
@@ -41,7 +44,7 @@ for(const halfSize of [32,48]) test('farm placement 101 seeds halfSize '+halfSiz
   }
   for(const list of [totals,required,optional]) console.log(halfSize,Math.min(...list),Math.max(...list),list.reduce((a,b)=>a+b)/list.length)
   for(const [i,set] of counts.entries()) assert.ok(!set.has(0)&&set.size>1,kinds[i])
-  const [min,max]=halfSize===32?[16,32]:[60,100]
+  const [min,max]=halfSize===32?[17,32]:[60,100]
   assert.equal(Math.min(...totals),min)
   assert.equal(Math.max(...totals),max)
 })

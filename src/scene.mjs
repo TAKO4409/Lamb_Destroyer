@@ -1,7 +1,9 @@
-import {ground,farmProp,bake} from './farmView.mjs?v=gm013'
+import {ground,farmProp,bake} from './farmView.mjs?v=gm015'
 import {HALF_SIZE} from './logic/mapConfig.mjs?v=gm012'
 import {SHEEP_HEIGHT,DOG_HEIGHT} from './logic/actorSize.mjs'
-export function pasture(T,terrain) {
+import {sampleElevation} from './logic/elevation.mjs?v=gm015'
+import {createLandmark} from './landmarks.mjs?v=gm015'
+export function pasture(T,terrain,field) {
   const scene = new T.Scene()
   scene.background = new T.Color(0xa8e1fe)
   scene.fog = new T.Fog(0xa8e1fe,28,68)
@@ -20,8 +22,8 @@ export function pasture(T,terrain) {
     parent.add(m)
     return m
   }
-  part(scene,0x8fcf65,0,-.12,0,128,.2,128,box)
-  scene.add(ground(T,terrain))
+  part(scene,0x8fcf65,0,-1.15,0,128,.2,128,box)
+  scene.add(ground(T,terrain,field))
   const fence=HALF_SIZE+1
   const startOfScenery=scene.children.length
   for(let i=0;i<32;i++){
@@ -32,15 +34,28 @@ export function pasture(T,terrain) {
     part(scene,0x95603f,x*(edge+4),1,z*(edge+4),.5,2,.5,box)
     part(scene,i%2?0x388864:0x579740,x*(edge+4),3,z*(edge+4),1.8,2.6,1.8)
   }
-  for(const s of [-1,1]){
+  // Match fence rails and the grass verge to the last row of terrain.
+  const rim=new T.Group()
+  const edgeY=(x,z)=>sampleElevation(field,x,z).groundY
+  for(const s of [-1,1]) for(const alongX of [true,false]){
+    const at=i=>alongX?[i,s*fence]:[s*fence,i]
     for(let i=-fence;i<=fence;i+=2){
-      part(scene,0xb78048,s*fence,.45,i,.23,.9,.23,box)
-      part(scene,0xb78048,i,.45,s*fence,.23,.9,.23,box)
+      const [x,z]=at(i), y=edgeY(x,z)
+      part(rim,0xb78048,x,y+.40,z,.23,1,.23,box)
+      if(i===fence) break
+      const end=edgeY(...at(i+2))
+      const [cx,cz]=at(i+1), angle=Math.atan2(end-y,2)
+      const beam=(color,level,height,width)=>{
+        const m=part(rim,color,cx,(y+end)/2+level,cz,alongX?2.02:width,height,alongX?width:2.02,box)
+        if(alongX) m.rotation.z=angle
+        else m.rotation.x=-angle
+      }
+      beam(0xe3ad6c,.6,.22,.14)
+      beam(0x90c960,-.94,1.80,2.02)
     }
-    part(scene,0xe3ad6c,s*fence,.6,0,.14,.22,2*fence,box)
-    part(scene,0xe3ad6c,0,.6,s*fence,2*fence,.22,.14,box)
   }
-  const scenery=scene.children.slice(startOfScenery)
+  scene.add(bake(T,rim))
+  const scenery=scene.children.slice(startOfScenery,-1)
   function animal(lamb){
     const body=new T.Group()
     scene.add(body)
@@ -64,7 +79,14 @@ export function pasture(T,terrain) {
     body.scale.setScalar((lamb?SHEEP_HEIGHT:DOG_HEIGHT)/(bounds.max.y-bounds.min.y))
     return body
   }
-  const sheep=animal(true),dog=animal(false)
+  const sheep=animal(true),coat=animal(false)
+  const dog=new T.Group(),pivot=new T.Group()
+  scene.add(dog)
+  dog.add(pivot)
+  pivot.add(coat)
+  pivot.position.y=DOG_HEIGHT/2
+  coat.position.y=-DOG_HEIGHT/2
+  dog.userData.pivot=pivot
   const shadow=part(scene,0x61964a,0,.02,0,.37,.018,.48)
   const marker=part(scene,0xffb51d,0,0,0,1,1,1,new T.ConeGeometry(.25,.48,5))
   marker.rotation.z=Math.PI
@@ -72,7 +94,13 @@ export function pasture(T,terrain) {
   function buildTarget(t){
     const g=new T.Group()
     scene.add(g)
-    g.position.set(t.x,0,t.z)
+    g.position.set(t.x,t.baseY,t.z)
+    if(t.kind==='windmill'||t.kind==='scarecrow'){
+      const landmark=createLandmark(T,t.kind)
+      g.add(...landmark.children)
+      g.userData.rotor=landmark.userData.rotor
+      return g
+    }
     if(prototypes.has(t.kind)){g.add(prototypes.get(t.kind).clone());return g}
     const wood=0xab5628, trim=0xf1b45c, dark=0x38344c
     const block=(color,x,y,z,w,h,d)=>part(g,color,x,y,z,w,h,d,box)

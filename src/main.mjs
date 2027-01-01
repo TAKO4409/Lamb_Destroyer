@@ -1,27 +1,28 @@
+import {generateElevation,sampleElevation} from './logic/elevation.mjs?v=gm015'
 import {DOG_HEIGHT,SHEEP_RADIUS,RAM_REACH} from './logic/actorSize.mjs'
 import {getDefaultPitch,getViewPose,stepView} from './logic/viewMath.mjs'
-import {findRescue} from './logic/rescue.mjs?v=gm013'
+import {findRescue} from './logic/rescue.mjs?v=gm015'
 import {normalize} from './core/settings.mjs'
 import {canStartRun,getMaxStamina,getRamCost,stepStamina,spendRam} from './logic/stamina.mjs'
 import {generateTerrain,sampleSurface,getSurfaceEffects} from './logic/terrain.mjs'
 import {HALF_SIZE} from './logic/mapConfig.mjs?v=gm012'
 import {mountClearHud} from './ui/clearHud.mjs?v=gm014'
 import {mountShop} from './ui/shop.mjs?v=gm014'
-import {createProgression} from './core/progression.mjs?v=gm010'
+import {createProgression} from './core/progression.mjs?v=gm015'
 import {mountScoreHud} from './ui/scoreHud.mjs?v=gm014'
-import {scoreRound} from './logic/scoreSystem.mjs?v=gm013'
+import {scoreRound} from './logic/scoreSystem.mjs?v=gm015'
 import {createRoundTracker} from './logic/roundTracker.mjs?v=gm012'
 import {mountDogHud} from './ui/dogHud.mjs?v=cl011'
-import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs?v=gm013'
-import {createFollowCamera} from './camera.mjs?v=gm013'
-import {findSpawn,safeLanding} from './logic/spawn.mjs?v=gm013'
+import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs?v=gm015'
+import {createFollowCamera} from './camera.mjs?v=gm015'
+import {findSpawn,safeLanding} from './logic/spawn.mjs?v=gm015'
 import {mountImpactHud} from './ui/impactHud.mjs?v=gm014'
-import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=gm013'
+import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=gm015'
 import {advance} from './core/state.mjs'
 import {normalizeMovement} from './utils/inputMath.mjs'
 import {createController} from './input/controller.mjs?v=cl011'
 import {mountControls} from './ui/controls.mjs?v=gm014'
-import {pasture} from './scene.mjs?v=gm013'
+import {pasture} from './scene.mjs?v=gm015'
 
 let activeCleanup = null
 
@@ -71,7 +72,11 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
   const seed=Math.floor(Math.random()*4294967296)
   const mapSeed=seed===previousSeed?(seed+1)>>>0:seed
   const terrain=generateTerrain({seed:mapSeed,halfSize:HALF_SIZE})
-  const {scene,scenery,sheep,dog,marker,shadow,buildTarget}=pasture(T,terrain)
+  const targets=createTargets(mapSeed,terrain)
+  const field=generateElevation({terrain,footprints:targets})
+  const floorAt=(x,z)=>sampleElevation(field,x,z).groundY
+  for(const t of targets) t.baseY=floorAt(t.x,t.z)
+  const {scene,scenery,sheep,dog,marker,shadow,buildTarget}=pasture(T,terrain,field)
   releases.push(()=>{
     const resources=new Set()
     scene.traverse(obj=>{
@@ -82,11 +87,11 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
     for(const resource of resources) resource.dispose()
   })
   canvas.dataset.mapSeed=String(mapSeed)
-  const targets=createTargets(mapSeed,terrain)
   const required=targets.filter(t=>t.requiredForClear!==false)
   const tracker=createRoundTracker(targets,scoreRound)
   let round=null
   const models=targets.map(buildTarget)
+  const mill=models.find(m=>m.userData.rotor)
   // Reuse a bounded pool. Debris is visual only and never participates in damage.
   const chipShape=new T.BoxGeometry()
   const chips=Array.from({length:24},()=>{
@@ -103,7 +108,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
       const colors=model.children[0].geometry.attributes.color
       chip.mesh.material.color.fromBufferAttribute(colors,(k*37)%colors.count)
       chip.mesh.position.copy(origin)
-      chip.mesh.position.y=.8
+      chip.mesh.position.y=model.position.y+.8
       chip.mesh.scale.set(.17,.12,.3)
       chip.mesh.visible=true
       chip.v.set(3*Math.cos(angle),2+k%3,3*Math.sin(angle))
@@ -146,7 +151,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
     if(!noSpace || lost || paused || shopping) return
     const safe=findRescue({actor:'dog',sheep:p,dog:q,targets})
     if(!safe){retry.textContent='無安全位置，請重試';return}
-    q.set(safe.x,0,safe.z)
+    q.set(safe.x,floorAt(safe.x,safe.z),safe.z)
     if(hp===0) hp=maxHp
     noSpace=false
     retry.hidden=true
@@ -190,8 +195,8 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
   releases.push(()=>unmountControls())
   const arrow=document.querySelector('#arrow')
   const p=sheep.position, q=dog.position
-  p.set(0,0,4)
-  q.set(0,0,-2)
+  p.set(0,floorAt(0,4),4)
+  q.set(0,floorAt(0,-2),-2)
   dog.rotation.y=Math.PI
   let phase=advance('loading','ready'), yaw=0, drag=null, lastX=0
   let lastY=0, paused=false, walking=false, rescueAllowed=false
@@ -282,7 +287,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
       const safe=findRescue({actor,sheep:p,dog:q,targets})
       if(!safe) return false
       const subject=actor==='dog'?q:p
-      subject.set(safe.x,0,safe.z)
+      subject.set(safe.x,floorAt(safe.x,safe.z),safe.z)
       if(subject===p) focus.copy(p)
       return true
     }
@@ -386,7 +391,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
   }
   function land(){
     hp=applyDogHit(hp,{type:'land'},maxHp).hpAfter
-    dog.rotation.x=0
+    dog.userData.pivot.rotation.x=0
     phase=advance(phase,'landed')
     const result=round.finish()
     round=null
@@ -466,7 +471,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
         launch.distance*=effects.distanceMultiplier
         hp=applyDogHit(hp,{type:'ram',charge},maxHp).hpAfter
         round=tracker.begin()
-        moveDog=createFlightMotion(targets,direction,launch,round.recordDistance,terrain)
+        moveDog=createFlightMotion(targets,direction,launch,round.recordDistance,terrain,floorAt)
 
         dash=flight=0
       }
@@ -482,8 +487,8 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
         showImpact(hit,q)
         canvas.dispatchEvent(new CustomEvent('lamb:impact',{bubbles:true,detail:{...hit,requiredForClear:targets[hit.id].requiredForClear,powerLevel:power}}))
       }
-      dog.rotation.x=flight*Math.PI*2/launch.duration
-      if(grounded) dog.rotation.x=0
+      dog.userData.pivot.rotation.x=flight*Math.PI*2/launch.duration
+      if(grounded) dog.userData.pivot.rotation.x=0
       if(grounded && moveDog.stopped) land()
     } else if(phase==='settle' && !noSpace && (wait-=dt)<=0){
 
@@ -499,8 +504,8 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
         const spawn=hp===0 ? findSpawn(p,targets) : safeLanding(q,targets)
         if(spawn){
           if(hp===0) hp=maxHp
-          q.set(spawn.x,0,spawn.z)
-          dog.rotation.x=0
+          q.set(spawn.x,floorAt(spawn.x,spawn.z),spawn.z)
+          dog.userData.pivot.rotation.x=0
           phase=nextPhase
         } else {
           noSpace=true
@@ -508,17 +513,21 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
         }
       }
     }
+    const exploring=phase==='explore'
+    p.y=floorAt(p.x,p.z)
+    const underDog=sampleElevation(field,q.x,q.z)
+    if(phase!=='flight') q.y=underDog.groundY
     updateHud()
     staminaHud()
-    const exploring=phase==='explore'
-    shadow.position.set(q.x,.025,q.z)
+    shadow.position.set(q.x,(underDog.waterY??underDog.groundY)+.025,q.z)
+    if(mill?.visible) mill.userData.rotor.rotation.z=(mill.userData.rotor.rotation.z-dt*Math.PI/6)%(2*Math.PI)
     marker.visible=false // Floating HP replaces the overhead cone. Keep directional HUD.
-    marker.position.set(q.x,2.2+.12*Math.sin(now*.005),q.z)
+    marker.position.set(q.x,q.y+2.2+.12*Math.sin(now*.005),q.z)
     focus.lerp(exploring?p:q,1-Math.exp(-9*dt))
     const mode=cameraMode()
     const first=mode==='first'
     sheep.visible=!first
-    follow.update(focus,exploring?p:q,getViewPose({mode,yaw,pitch:pitches[mode]}),dt,first,mode)
+    follow.update(focus,exploring?p:q,getViewPose({mode,yaw,pitch:pitches[mode]}),dt,first,mode,floorAt)
     updateDogAnchor()
     arrow.textContent=exploring?'➤':''
     arrow.style.transform='rotate('+(Math.atan2(q.z-p.z,q.x-p.x)+yaw)+'rad)'
@@ -532,7 +541,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
       chip.mesh.position.addScaledVector(chip.v,dt)
       chip.mesh.rotation.x+=dt*9
       chip.mesh.rotation.y+=dt*6
-      chip.mesh.visible=chip.life>0 && chip.mesh.position.y>0
+      chip.mesh.visible=chip.life>0 && chip.mesh.position.y>floorAt(chip.mesh.position.x,chip.mesh.position.z)
     }
     renderer.render(scene,camera)
     frameId=requestAnimationFrame(frame)
