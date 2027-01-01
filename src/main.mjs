@@ -1,3 +1,4 @@
+import {getClearProgress} from './logic/clearProgress.mjs?v=gm016r1'
 import {generateElevation,sampleElevation} from './logic/elevation.mjs?v=gm016r1'
 import {DOG_HEIGHT,SHEEP_RADIUS,RAM_REACH} from './logic/actorSize.mjs?v=gm016r1'
 import {getDefaultPitch,getViewPose,stepView} from './logic/viewMath.mjs?v=gm016r1'
@@ -179,8 +180,10 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
   const scoreRoot=document.createElement('div')
   document.body.append(scoreRoot)
   releases.push(()=>scoreRoot.remove())
+  let progress=getClearProgress({cleared:required.filter(t=>t.hp===0).length,total:required.length})
+  let lastResult=null, lastEnabled=false
   releases.push(mountScoreHud(scoreRoot,canvas,{
-    rounds:0,totalScore:0,cleared:required.filter(t=>t.hp===0).length,total:required.length
+    rounds:0,totalScore:0,cleared:progress.cleared,total:progress.total,progress:{...progress,enabled:false}
   }))
   const dogRoot=document.createElement('div')
   document.body.append(dogRoot)
@@ -314,6 +317,37 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
     }
   })
   releases.push(clear.cleanup)
+  function canCashOut(){
+    return progress.canFinish && !progress.complete && !stopped && !lost && !paused &&
+      !shopping && !document.hidden && !session.portrait &&
+      ((phase==='explore' && !dash && !input.charging) || (phase==='settle' && noSpace))
+  }
+  function publishProgress(force=false){
+    const enabled=canCashOut()
+    if(!force && enabled===lastEnabled) return
+    lastEnabled=enabled
+    canvas.dispatchEvent(new CustomEvent('lamb:clear-progress',{detail:{...progress,enabled}}))
+  }
+  function showSummary(){
+    // The round was already credited at landing. Never settle it a second time.
+    summary={...lastResult,...progress,earnedCoins,open:true}
+    retry.hidden=true
+    noSpace=false
+    session.blocked(true)
+    unmountControls()
+    reset()
+    publishProgress(true)
+    clear.update(summary)
+  }
+  function requestFinish(){
+    if(stopped) return
+    if(!canCashOut()) return publishProgress(true)
+    if(noSpace) phase=advance(phase,'finish',progress.total-progress.cleared)
+    phase=advance(phase,'cashOut')
+    showSummary()
+  }
+  canvas.addEventListener('lamb:request-finish',requestFinish)
+  releases.push(()=>canvas.removeEventListener('lamb:request-finish',requestFinish))
   const shopActions={
     open(){
       if(paused || shopping || lost || stopped || document.hidden) return
@@ -351,6 +385,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
     event.preventDefault()
     if(lost || stopped) return
     lost=true
+    publishProgress()
     cancelAnimationFrame(frameId)
     reset()
     unmountControls()
@@ -398,7 +433,9 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
     if(result){
       earnedCoins+=progression.settle(result,effects.incomeLevel)
       shop.update(progression.view(false))
-      if(result.cleared===result.total) summary={...result,earnedCoins,open:true}
+      lastResult={...result}
+      progress=getClearProgress(result)
+      publishProgress(true)
     }
     if(result) canvas.dispatchEvent(new CustomEvent('lamb:round',{detail:result}))
     wait=.8
@@ -406,6 +443,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
   function frame(now){
     if(stopped || lost) return
     if(session.portrait || paused || shopping || document.hidden){
+      publishProgress()
       previous=0
       frameId=requestAnimationFrame(frame)
       return
@@ -496,10 +534,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
       const nextPhase=advance(phase,'finish',remaining)
       if(nextPhase==='cleared'){
         phase=nextPhase
-        session.blocked(true)
-        unmountControls()
-        reset()
-        clear.update(summary)
+        showSummary()
       } else {
         const spawn=hp===0 ? findSpawn(p,targets) : safeLanding(q,targets)
         if(spawn){
@@ -513,6 +548,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
         }
       }
     }
+    publishProgress()
     const exploring=phase==='explore'
     p.y=floorAt(p.x,p.z)
     const underDog=sampleElevation(field,q.x,q.z)
@@ -531,7 +567,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
     updateDogAnchor()
     arrow.textContent=exploring?'➤':''
     arrow.style.transform='rotate('+(Math.atan2(q.z-p.z,q.x-p.x)+yaw)+'rad)'
-    status.textContent=phase==='cleared'?'必清物件已清空！':noSpace?'找不到安全位置':exploring?'狗狗 '+p.distanceTo(q).toFixed(1)+' m · '+(dash?'衝刺中':'靠近後衝撞'):
+    status.textContent=phase==='cleared'?(progress.complete?'必清物件已清空！':'已達通關條件！'):noSpace?'找不到安全位置':exploring?'狗狗 '+p.distanceTo(q).toFixed(1)+' m · '+(dash?'衝刺中':'靠近後衝撞'):
       phase==='flight'?(flight>=launch.duration?'落地滑行中':'命中！狗狗飛行中'):'落地！準備下一次'
     updateShake(dt)
     for(const chip of chips){

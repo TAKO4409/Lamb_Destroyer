@@ -1,6 +1,6 @@
 const transitions = {
   loading: { ready: 'explore', fail: 'error' },
-  explore: { hit: 'flight' },
+  explore: { hit: 'flight', cashOut: 'cleared' },
   flight: { landed: 'settle' },
   settle: { practiceNext: 'explore' },
   cleared: { restart: 'explore' },
@@ -17,3 +17,4 @@ export function advance(state, event, remaining) {
   const next = transitions[state]
   return next && Object.hasOwn(next, event) ? next[event] : state
 }
+
