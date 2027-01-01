@@ -1,8 +1,8 @@
-import {ground,farmProp,bake} from './farmView.mjs?v=gm015r1'
-import {HALF_SIZE} from './logic/mapConfig.mjs?v=gm015r1'
-import {SHEEP_HEIGHT,DOG_HEIGHT} from './logic/actorSize.mjs?v=gm015r1'
-import {sampleElevation} from './logic/elevation.mjs?v=gm015r1'
-import {createLandmark} from './landmarks.mjs?v=gm015r1'
+import {ground,farmProp,bake} from './farmView.mjs?v=gm016'
+import {HALF_SIZE} from './logic/mapConfig.mjs?v=gm016'
+import {SHEEP_HEIGHT,DOG_HEIGHT} from './logic/actorSize.mjs?v=gm016'
+import {sampleElevation} from './logic/elevation.mjs?v=gm016'
+import {createLandmark} from './landmarks.mjs?v=gm016'
 export function pasture(T,terrain,field) {
   const scene = new T.Scene()
   scene.background = new T.Color(0xa8e1fe)
@@ -22,7 +22,7 @@ export function pasture(T,terrain,field) {
     parent.add(m)
     return m
   }
-  part(scene,0x8fcf65,0,-1.15,0,128,.2,128,box)
+  part(scene,0x8fcf65,0,-2.05,0,128,.2,128,box)
   scene.add(ground(T,terrain,field))
   const fence=HALF_SIZE+1
   const startOfScenery=scene.children.length
@@ -51,7 +51,7 @@ export function pasture(T,terrain,field) {
         else m.rotation.x=-angle
       }
       beam(0xe3ad6c,.6,.22,.14)
-      beam(0x90c960,-.94,1.80,2.02)
+      beam(0x90c960,-1.94,3.80,2.02)
     }
   }
   scene.add(bake(T,rim))

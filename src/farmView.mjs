@@ -34,7 +34,16 @@ export function ground(T,terrain,field){
   }
   geo.setIndex(indices)
   geo.computeVertexNormals()
-  group.add(new T.Mesh(geo,new T.MeshLambertMaterial({map})))
+  // Bake soft directional shading once, with no shadow maps or extra draw calls.
+  const normals=geo.attributes.normal
+  const shades=new Float32Array(pos.count*3)
+  for(let i=0;i<pos.count;i++){
+    const facing=.78*normals.getX(i)+.625*normals.getZ(i)
+    const light=Math.max(.72,Math.min(1.15,.94+1.85*facing+.065*field.heights[i]))
+    shades.set([light,light,light],i*3)
+  }
+  geo.setAttribute('color',new T.BufferAttribute(shades,3))
+  group.add(new T.Mesh(geo,new T.MeshLambertMaterial({map,vertexColors:true})))
   if(water.length){
     const surface=new T.BufferGeometry()
     surface.setAttribute('position',new T.Float32BufferAttribute(water,3))

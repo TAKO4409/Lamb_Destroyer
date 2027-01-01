@@ -58,3 +58,20 @@ for(const h of [32,48])test('101 maps halfSize '+h,()=>{
   }
   console.log({h,wet,pads})
 })
+
+test('open pasture has visible broad grades without sharp ridges',()=>{
+  for(const halfSize of [32,48]) for(const seed of [0,42,0xffffffff]){
+    const terrain=generateTerrain({halfSize,seed})
+    terrain.cells.fill('grass')
+    const {heights,gridSize}=generate({terrain})
+    const lo=Math.min(...heights), hi=Math.max(...heights)
+    assert.ok(lo>=-1.5 && hi<=1.5 && hi-lo>1.5)
+    const stride=gridSize+1
+    for(let i=0;i<heights.length;i++){
+      // Outside the spawn pad and its transition, limit rise per half metre.
+      if(Math.abs(i%stride-gridSize/2)<22 && Math.abs(Math.floor(i/stride)-gridSize/2)<22) continue
+      if(i%stride) assert.ok(Math.abs(heights[i]-heights[i-1])<.05)
+      if(i>=stride) assert.ok(Math.abs(heights[i]-heights[i-stride])<.05)
+    }
+  }
+})

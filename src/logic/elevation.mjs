@@ -27,8 +27,12 @@ export function generateElevation(options) {
   const vertex=(x,z)=>(z+n)*stride+x+n
   const cell=(x,z)=>(z+h)*n+x+h
   const next=phases(seed), px=next(), pz=next()
+  // Broad grades and one shallow, continuous swale across the field. No mound stamps.
+  const angle=next(), phase=next()
+  const dx=Math.cos(angle)*Math.PI/40, dz=Math.sin(angle)*Math.PI/40
   for(let z=-n;z<=n;z++) for(let x=-n;x<=n;x++) {
-    heights[vertex(x,z)]=0.3*(Math.sin(x/n*Math.PI*0.7+px)+Math.cos(z/n*Math.PI*0.6+pz))
+    const grade=Math.sin(x/n*Math.PI*0.7+px)+Math.cos(z/n*Math.PI*0.6+pz)
+    heights[vertex(x,z)]=.6*grade+.3*Math.sin(x*dx+z*dz+phase)
   }
   const offsets=[0,1,2,stride,stride+1,stride+2,2*stride,2*stride+1,2*stride+2]
   const sum=new Float64Array(heights.length), count=new Uint8Array(heights.length)
@@ -52,7 +56,7 @@ export function generateElevation(options) {
     while(parents[i]!==i) i=parents[i]=parents[parents[i]]
     return i
   }
-  const boxes=pads.map(({x,z,w,d},id)=>{
+  pads.forEach(({x,z,w,d},id)=>{
     check([x,z,w,d].every(finite)&&(!id||w>0&&d>0))
     const [l,r,t,b]=id?[x-w,x+w,z-d,z+d]:[-2,3,-3,7]
     check(l>=-h&&r<=h&&t>=-h&&b<=h)
@@ -63,7 +67,6 @@ export function generateElevation(options) {
       if(owner[v]>=0) parents[root(id)]=root(owner[v])
       owner[v]=id
     }
-    return box
   })
   const totals=pads.map(()=>0), counts=pads.map(()=>0)
   pads.forEach(({x,z},i)=>{
@@ -72,13 +75,29 @@ export function generateElevation(options) {
   })
   const levels=pads.map((_,i)=>root(i)===root(0)?heights[vertex(0,2)]:totals[root(i)]/counts[root(i)])
   for(let i=0;i<owner.length;i++) if(owner[i]>=0) heights[i]=levels[owner[i]]
-  boxes.forEach(([l,r,t,b],id)=>{
-    for(let z=Math.max(-n,t-2);z<=Math.min(n,b+2);z++)
-      for(let x=Math.max(-n,l-2);x<=Math.min(n,r+2);x++) {
-        const v=vertex(x,z)
-        if(owner[v]<0) heights[v]=(heights[v]+levels[id])/2
+  // Ease the grade into fixed pads over three metres. Combine overlapping falloffs.
+  sum.fill(0)
+  const weights=new Float64Array(heights.length)
+  const strongest=new Float64Array(heights.length)
+  for(let z=-n;z<=n;z++) for(let x=-n;x<=n;x++){
+    const id=owner[vertex(x,z)]
+    if(id<0) continue
+    if(x>-n&&x<n&&z>-n&&z<n&&owner[vertex(x-1,z)]===id&&owner[vertex(x+1,z)]===id&&
+       owner[vertex(x,z-1)]===id&&owner[vertex(x,z+1)]===id) continue
+    for(let j=Math.max(-n,z-5);j<=Math.min(n,z+5);j++)
+      for(let i=Math.max(-n,x-5);i<=Math.min(n,x+5);i++){
+        const v=vertex(i,j)
+        if(owner[v]>=0) continue
+        const u=((i-x)**2+(j-z)**2)/36
+        if(u>=1) continue
+        const weight=(1-u)**2
+        sum[v]+=weight*levels[id]
+        weights[v]+=weight
+        strongest[v]=Math.max(strongest[v],weight)
       }
-  })
+  }
+  for(let i=0;i<heights.length;i++) if(weights[i])
+    heights[i]+=(sum[i]/weights[i]-heights[i])*strongest[i]
 
   // Rebuild connected basins after drainage. Exposed edges include new pad borders.
   const wet=(x,z)=>x>=-h&&x<h&&z>=-h&&z<h&&!dry[cell(x,z)]&&cells[cell(x,z)]==='puddle'
