@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GM-018 測試版 · 小羊破壞者 · LAMB DESTROYER</title>
+<style>
+body{margin:0;background:#172538;color:white;font:bold 15px system-ui;overflow:hidden;user-select:none}
+canvas{display:block;touch-action:none}
+#hud{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#20193de0;border-radius:22px;padding:9px 18px;white-space:nowrap;pointer-events:none;z-index:2}
+#arrow{display:inline-block;color:#ffda63;margin-right:10px}
+#rotate{display:none}
+@media (orientation:portrait) and (pointer:coarse){
+  body>:not(#rotate){display:none!important}
+  #rotate{position:fixed;inset:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(20px + env(safe-area-inset-top,0px)) calc(20px + env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) calc(20px + env(safe-area-inset-left,0px));background:#20193d;text-align:center}
+  #rotate p{margin:0;color:#ffda63;font-size:24px;line-height:32px}
+  #rotate small{color:#cfc8e6;font-size:14px;line-height:20px}
+}
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)) and (min-width:900px) and (min-height:600px) and (orientation:landscape){
+  #hud{font-size:17px;padding:10px 22px}
+}
+.lamb-playing :is(#hud,.cl004,.cl004-finish,.cl005-entry,.cl008-gear){touch-action:none!important}
+.zoom-recovery:not([hidden]){position:fixed;top:0;left:0;transform-origin:0 0;z-index:2147483647;background:#101827df;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;touch-action:pan-x pan-y pinch-zoom}
+.zoom-recovery button{font:inherit;border:none;border-radius:14px;padding:14px 22px;background:#ffda63;color:#20193d}
+</style>
+<div id="menu"></div><div id="hud" hidden><span id="arrow"></span><span id="status">牧場載入中…</span></div>
+<div id="rotate" role="status"><p>請將手機橫放後繼續</p><small>若畫面沒有轉動，請關閉直向鎖定</small></div><div id="controls"></div>
+<script type="module">
+import {mountMenu} from './src/ui/menu.mjs?v=cl014'
+import {readSettings,normalize,saveSettings} from './src/core/settings.mjs?v=cl014'
+import {createMusic} from './src/music.mjs?v=cl014'
+const status = document.querySelector('#status')
+function load(url){
+  return new Promise((resolve,reject)=>{
+    const s = document.createElement('script')
+    const timer = setTimeout(()=>{s.remove(); reject()},8000)
+    s.onload = ()=>{clearTimeout(timer); window.THREE ? resolve() : reject()}
+    s.onerror = ()=>{clearTimeout(timer); reject()}
+    s.src = url
+    document.head.append(s)
+  })
+}
+const hud=document.querySelector('#hud')
+const root=document.querySelector('#menu')
+const music=createMusic()
+let screen='title', notice='', busy=false, cleanup=null, closed=false
+const historyStack=[]
+const portrait=matchMedia('(orientation:portrait) and (pointer:coarse)')
+const session={get portrait(){return portrait.matches},settings:readSettings(),game:null,blocked(value){root.hidden=value}}
+function state(){
+  return {screen,notice,inGame:!!cleanup,settings:session.settings,canRescue:session.game?.canRescue()??false}
+}
+function render(){menu?.update(state())}
+function open(next){
+  if(portrait.matches || busy || closed || root.hidden) return
+  if(screen==='play' && !session.game?.pause()) return
+  historyStack.push(screen)
+  screen=next
+  notice=''
+  render()
+}
+let menu=null
+const actions={
+  async start(){
+    if(portrait.matches || busy || closed || screen!=='title') return
+    busy=true
+    notice='牧場載入中…'
+    render()
+    music.set(session.settings.volume)
+    try {
+      const {start}=await import('./src/main.mjs?v=cl014')
+      if(!window.THREE) await load('https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js')
+        .catch(()=>load('https://unpkg.com/three@0.160.0/build/three.min.js'))
+      if(closed) return
+      cleanup=start(window.THREE,status,session)
+      hud.hidden=false
+      screen='play'
+      notice=''
+    }catch(e){
+      music.set(0)
+      notice='載入失敗，請再按開始遊戲重試。'
+      console.error(e)
+    }finally{busy=false;render()}
+  },
+  settings:()=>open('settings'),
+  help:()=>open('help'),
+  back(){
+    if(!historyStack.length) return
+    screen=historyStack.pop()
+    notice=''
+    if(screen==='play') session.game.resume()
+    render()
+  },
+  change(partial){
+    session.settings=normalize({...session.settings,...partial})
+    if('volume' in partial) music.set(session.settings.volume)
+    session.game?.apply(partial)
+    notice=saveSettings(session.settings)?'':'設定僅在本次遊戲有效'
+    render()
+  },
+  rescue(actor){
+    if(screen!=='settings' || !session.game?.canRescue()) return
+    notice=session.game.rescue(actor)?(actor==='dog'?'狗狗':'小羊')+'已移至安全位置':'附近沒有安全位置'
+    render()
+  }
+}
+function orientationChanged(){
+  if(closed) return
+  if(!portrait.matches && !menu) menu=mountMenu(root,state(),actions)
+  session.game?.orientationChanged()
+}
+function blockPortraitKeys(event){
+  if(!portrait.matches) return
+  event.stopImmediatePropagation()
+  if(!event.metaKey && !event.ctrlKey) event.preventDefault()
+}
+window.addEventListener('keydown',blockPortraitKeys,true)
+window.addEventListener('keyup',blockPortraitKeys,true)
+portrait.addEventListener('change',orientationChanged)
+window.addEventListener('pageshow',orientationChanged)
+orientationChanged()
+window.addEventListener('pagehide',event=>{
+  if(event.persisted) return
+  closed=true
+  cleanup?.()
+  portrait.removeEventListener('change',orientationChanged)
+  window.removeEventListener('pageshow',orientationChanged)
+  window.removeEventListener('keydown',blockPortraitKeys,true)
+  window.removeEventListener('keyup',blockPortraitKeys,true)
+  menu?.cleanup()
+  music.dispose()
+})
+</script></html>
