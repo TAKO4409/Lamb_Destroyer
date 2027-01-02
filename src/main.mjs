@@ -1,29 +1,30 @@
-import {getClearProgress} from './logic/clearProgress.mjs?v=gm017r1'
-import {generateElevation,sampleElevation} from './logic/elevation.mjs?v=gm017r1'
-import {DOG_HEIGHT,SHEEP_RADIUS,RAM_REACH} from './logic/actorSize.mjs?v=gm017r1'
-import {getDefaultPitch,getViewPose,stepView} from './logic/viewMath.mjs?v=gm017r1'
-import {findRescue} from './logic/rescue.mjs?v=gm017r1'
-import {normalize} from './core/settings.mjs?v=gm017r1'
-import {canStartRun,getMaxStamina,getRamCost,stepStamina,spendRam} from './logic/stamina.mjs?v=gm017r1'
-import {generateTerrain,sampleSurface,getSurfaceEffects} from './logic/terrain.mjs?v=gm017r1'
-import {HALF_SIZE} from './logic/mapConfig.mjs?v=gm017r1'
-import {mountClearHud} from './ui/clearHud.mjs?v=gm017r1'
-import {mountShop} from './ui/shop.mjs?v=gm017r1'
-import {createProgression} from './core/progression.mjs?v=gm017r1'
-import {mountScoreHud} from './ui/scoreHud.mjs?v=gm017r1'
-import {scoreRound} from './logic/scoreSystem.mjs?v=gm017r1'
-import {createRoundTracker} from './logic/roundTracker.mjs?v=gm017r1'
-import {mountDogHud} from './ui/dogHud.mjs?v=gm017r1'
-import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs?v=gm017r1'
-import {createFollowCamera} from './camera.mjs?v=gm017r1'
-import {findSpawn,safeLanding} from './logic/spawn.mjs?v=gm017r1'
-import {mountImpactHud} from './ui/impactHud.mjs?v=gm017r1'
-import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=gm017r1'
-import {advance} from './core/state.mjs?v=gm017r1'
-import {normalizeMovement} from './utils/inputMath.mjs?v=gm017r1'
-import {createController} from './input/controller.mjs?v=gm017r1'
-import {mountControls} from './ui/controls.mjs?v=gm017r1'
-import {pasture} from './scene.mjs?v=gm017r1'
+import {guardPlay} from './input/playGestures.mjs?v=cl014'
+import {getClearProgress} from './logic/clearProgress.mjs?v=cl014'
+import {generateElevation,sampleElevation} from './logic/elevation.mjs?v=cl014'
+import {DOG_HEIGHT,SHEEP_RADIUS,RAM_REACH} from './logic/actorSize.mjs?v=cl014'
+import {getDefaultPitch,getViewPose,stepView} from './logic/viewMath.mjs?v=cl014'
+import {findRescue} from './logic/rescue.mjs?v=cl014'
+import {normalize} from './core/settings.mjs?v=cl014'
+import {canStartRun,getMaxStamina,getRamCost,stepStamina,spendRam} from './logic/stamina.mjs?v=cl014'
+import {generateTerrain,sampleSurface,getSurfaceEffects} from './logic/terrain.mjs?v=cl014'
+import {HALF_SIZE} from './logic/mapConfig.mjs?v=cl014'
+import {mountClearHud} from './ui/clearHud.mjs?v=cl014'
+import {mountShop} from './ui/shop.mjs?v=cl014'
+import {createProgression} from './core/progression.mjs?v=cl014'
+import {mountScoreHud} from './ui/scoreHud.mjs?v=cl014'
+import {scoreRound} from './logic/scoreSystem.mjs?v=cl014'
+import {createRoundTracker} from './logic/roundTracker.mjs?v=cl014'
+import {mountDogHud} from './ui/dogHud.mjs?v=cl014'
+import {getLaunch,sampleFlight,applyDogHit} from './logic/dogFlight.mjs?v=cl014'
+import {createFollowCamera} from './camera.mjs?v=cl014'
+import {findSpawn,safeLanding} from './logic/spawn.mjs?v=cl014'
+import {mountImpactHud} from './ui/impactHud.mjs?v=cl014'
+import {createTargets,createFlightMotion,occupied} from './logic/destruction.mjs?v=cl014'
+import {advance} from './core/state.mjs?v=cl014'
+import {normalizeMovement} from './utils/inputMath.mjs?v=cl014'
+import {createController} from './input/controller.mjs?v=cl014'
+import {mountControls} from './ui/controls.mjs?v=cl014'
+import {pasture} from './scene.mjs?v=cl014'
 
 let activeCleanup = null
 
@@ -195,7 +196,25 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
   releases.push(()=>impactRoot.remove())
   releases.push(mountImpactHud(impactRoot,canvas))
   const controls=document.querySelector('#controls')
-  let unmountControls=mountControls(controls,input,canvas)
+  let recovering=false
+  function attachControls(){
+    let detach=mountControls(controls,input,canvas)
+    const stopGuard=guardPlay(canvas,active=>{
+      recovering=active
+      reset()
+      if(active) detach()
+      else {
+        resize()
+        detach=mountControls(controls,input,canvas)
+      }
+    },()=>{drag=null})
+    return ()=>{
+      stopGuard()
+      detach()
+      recovering=false
+    }
+  }
+  let unmountControls=attachControls()
   releases.push(()=>unmountControls())
   const arrow=document.querySelector('#arrow')
   const p=sheep.position, q=dog.position
@@ -207,7 +226,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
   const pitches={first:getDefaultPitch('first'),back:getDefaultPitch('back'),overhead:getDefaultPitch('overhead')}
   const cameraMode=()=>session.settings.mode==='first' && phase!=='explore'?'back':session.settings.mode
   canvas.onpointerdown=e=>{
-    if(paused || shopping || lost || phase==='cleared') return
+    if(recovering || paused || shopping || lost || phase==='cleared') return
     if(drag!==null || e.button!==0) return
     drag=e.pointerId
     lastX=e.clientX
@@ -267,7 +286,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
       unmountControls()
       reset()
       if(!session.portrait && !paused && !shopping && !lost && phase!=='cleared')
-        unmountControls=mountControls(controls,input,canvas)
+        unmountControls=attachControls()
     },
     pause(){
       if(stopped || shopping || paused || lost || phase==='cleared') return false
@@ -280,7 +299,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
     resume(){
       reset()
       paused=false
-      if(!lost) unmountControls=mountControls(controls,input,canvas)
+      if(!lost) unmountControls=attachControls()
     },
     apply(partial){
       if(partial.quality && !lost){resize();renderer.render(scene,camera)}
@@ -319,7 +338,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
   })
   releases.push(clear.cleanup)
   function canCashOut(){
-    return progress.canFinish && !progress.complete && !stopped && !lost && !paused &&
+    return !recovering && progress.canFinish && !progress.complete && !stopped && !lost && !paused &&
       !shopping && !document.hidden && !session.portrait &&
       ((phase==='explore' && !dash && !input.charging) || (phase==='settle' && noSpace))
   }
@@ -365,7 +384,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
       shopping=false
       session.blocked(phase==='cleared')
       reset()
-      if(!lost && phase!=='cleared') unmountControls=mountControls(controls,input,canvas)
+      if(!lost && phase!=='cleared') unmountControls=attachControls()
       shop.update(progression.view(false))
       if(phase==='cleared') clear.update(summary)
       else canvas.focus({preventScroll:true})
@@ -394,7 +413,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
   }
   function onRestored(){
     if(!lost || stopped) return
-    if(!session.portrait && !paused && !shopping && phase!=='cleared') unmountControls=mountControls(controls,input,canvas)
+    if(!session.portrait && !paused && !shopping && phase!=='cleared') unmountControls=attachControls()
     lost=false
     resize()
     reset()
@@ -443,7 +462,7 @@ function mount(T,status,register,renderer,progression,loadMap,previousSeed,sessi
   }
   function frame(now){
     if(stopped || lost) return
-    if(session.portrait || paused || shopping || document.hidden){
+    if(recovering || session.portrait || paused || shopping || document.hidden){
       publishProgress()
       previous=0
       frameId=requestAnimationFrame(frame)

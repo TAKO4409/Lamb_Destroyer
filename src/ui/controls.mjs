@@ -1,6 +1,7 @@
 // src/ui/controls.mjs
 const RING = 2 * Math.PI * 29
 const DENIED_MS = 900
+const mounted = new WeakMap() // 同一容器只保留一組控制
 
 const CSS = `
 .cl001,.cl001 *{box-sizing:border-box;pointer-events:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -45,6 +46,7 @@ const CSS = `
 `
 
 export function mountControls(root, input, canvas) {
+  mounted.get(root)?.()
   const doc = root.ownerDocument
   const view = doc.defaultView
   const previousPointerEvents = root.style.pointerEvents
@@ -80,15 +82,19 @@ export function mountControls(root, input, canvas) {
   let stamina = null
   let stickId = null
   let ramId = null
+  let stickType = ''
+  let ramType = ''
+  let stickTouch = null // 對應的 Touch.identifier，用來偵測遺失的放開事件
+  let ramTouch = null
   let lastRunPointer = -Infinity
-  let mounted = true
+  let active = true
 
   arc.style.strokeDasharray = String(RING)
 
-  function listen(target, type, handler) {
+  function listen(target, type, handler, options) {
     if (!target) return
-    target.addEventListener(type, handler)
-    bindings.push([target, type, handler])
+    target.addEventListener(type, handler, options)
+    bindings.push([target, type, handler, options])
   }
 
   // 只在值改變時寫入 DOM。
@@ -174,6 +180,7 @@ export function mountControls(root, input, canvas) {
   function releaseStick() {
     if (stickId === null) return
     stickId = null
+    stickTouch = null
     stick.classList.remove('cl001-active')
     knob.style.transform = ''
     input.move(0, 0)
@@ -182,6 +189,7 @@ export function mountControls(root, input, canvas) {
   function releaseRam(fire = false) {
     if (ramId !== null) input.release(fire)
     ramId = null
+    ramTouch = null
     ram.classList.remove('cl001-active')
   }
 
@@ -198,6 +206,7 @@ export function mountControls(root, input, canvas) {
   listen(stick, 'pointerdown', e => {
     if (stickId !== null || !claim(e, stick)) return
     stickId = e.pointerId
+    stickType = e.pointerType
     update(e)
   })
   listen(view, 'pointermove', e => {
@@ -206,6 +215,7 @@ export function mountControls(root, input, canvas) {
   listen(ram, 'pointerdown', e => {
     if (ramId !== null || !claim(e, ram)) return
     ramId = e.pointerId
+    ramType = e.pointerType
     input.hold()
   })
 
@@ -223,24 +233,76 @@ export function mountControls(root, input, canvas) {
   })
   listen(run, 'mousedown', e => e.preventDefault())
 
+  // 主要指標代表畫面上沒有其他手指：仍佔用中的觸控必定是遺失了放開事件。
+  listen(view, 'pointerdown', e => {
+    if (e.pointerType !== 'touch' || !e.isPrimary) return
+    if (stickType === 'touch') releaseStick()
+    if (ramType === 'touch') releaseRam()
+  }, true)
+
+  // 只阻止「從控制區開始」的觸控所帶出的瀏覽器縮放與平移；指標事件照常送出。
+  const block = e => { if (e.cancelable) e.preventDefault() }
+  const ACTIVE = {passive: false}
+  for (const element of [stick, ram, run]) {
+    listen(element, 'touchstart', e => {
+      block(e)
+      const id = e.changedTouches[0]?.identifier ?? null
+      if (element === stick && stickId !== null) stickTouch ??= id
+      if (element === ram && ramId !== null) ramTouch ??= id
+    }, ACTIVE)
+    listen(element, 'touchmove', block, ACTIVE)
+    listen(element, 'touchend', block, ACTIVE)
+  }
+  // 捏合的另一指落在畫面或 HUD 時，仍由這裡擋下；沒有手指按著控制時不干涉。
+  listen(doc, 'touchmove', e => {
+    if ([...e.touches].some(touch => layer.contains(touch.target))) block(e)
+  }, ACTIVE)
+  for (const type of ['gesturestart', 'gesturechange']) { // Safari 專有
+    listen(doc, type, e => {
+      if (stickId !== null || ramId !== null || layer.contains(e.target)) block(e)
+    }, ACTIVE)
+  }
+
+  // 手指已離開畫面、指標事件卻沒到：稍後安全釋放（不發射衝撞）。
+  function reconcile(e) {
+    const live = new Set([...e.touches].map(touch => touch.identifier))
+    const lostStick = stickTouch !== null && !live.has(stickTouch) ? stickId : null
+    const lostRam = ramTouch !== null && !live.has(ramTouch) ? ramId : null
+    if (lostStick === null && lostRam === null) return
+    // 延後一拍，讓正常的 pointerup 先完成發射。
+    view.setTimeout(() => {
+      if (!active) return
+      if (lostStick !== null && stickId === lostStick) releaseStick()
+      if (lostRam !== null && ramId === lostRam) releaseRam()
+    }, 0)
+  }
+  for (const type of ['touchstart', 'touchend', 'touchcancel']) {
+    listen(view, type, reconcile, {capture: true, passive: true})
+  }
+
   for (const element of [stick, ram]) listen(element, 'lostpointercapture', end)
   for (const element of [stick, ram, run]) listen(element, 'contextmenu', e => e.preventDefault())
   listen(view, 'pointerup', end)
   listen(view, 'pointercancel', end)
   listen(view, 'blur', releaseAll)
+  listen(view, 'orientationchange', releaseAll)
   listen(view, 'pagehide', releaseAll)
   listen(doc, 'visibilitychange', () => {
     if (doc.visibilityState === 'hidden') releaseAll()
   })
 
-  return function cleanup() {
-    if (!mounted) return
-    mounted = false
-    for (const [target, type, handler] of bindings) target.removeEventListener(type, handler)
+  function cleanup() {
+    if (!active) return
+    active = false
+    for (const [target, type, handler, options] of bindings) target.removeEventListener(type, handler, options)
     view.clearTimeout(denied.run)
     view.clearTimeout(denied.ram)
     releaseAll()
     layer.remove()
     root.style.pointerEvents = previousPointerEvents
+    mounted.delete(root)
   }
+
+  mounted.set(root, cleanup)
+  return cleanup
 }

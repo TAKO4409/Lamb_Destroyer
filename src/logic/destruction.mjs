@@ -1,11 +1,11 @@
-import {HALF_SIZE} from './mapConfig.mjs?v=gm017r1'
-import {generateFarmLayout} from './farmLayout.mjs?v=gm017r1'
-import {generateTerrain,sampleSurface,getSurfaceEffects} from './terrain.mjs?v=gm017r1'
-import {FARM_OBJECTS} from './farmObjects.mjs?v=gm017r1'
-import {PHYSICS,reflectVelocity,beginSlide,stepSlide} from './dogPhysics.mjs?v=gm017r1'
-import {resolveDamage,TARGET_HP} from './damageSystem.mjs?v=gm017r1'
+import {HALF_SIZE} from './mapConfig.mjs?v=cl014'
+import {generateFarmLayout} from './farmLayout.mjs?v=cl014'
+import {generateTerrain,sampleSurface,getSurfaceEffects} from './terrain.mjs?v=cl014'
+import {FARM_OBJECTS} from './farmObjects.mjs?v=cl014'
+import {PHYSICS,reflectVelocity,beginSlide,stepSlide} from './dogPhysics.mjs?v=cl014'
+import {resolveDamage,TARGET_HP} from './damageSystem.mjs?v=cl014'
 
-import {DOG_HEIGHT,DOG_RADIUS} from './actorSize.mjs?v=gm017r1'
+import {DOG_HEIGHT,DOG_RADIUS} from './actorSize.mjs?v=cl014'
 export function createTargets(seed,terrain=generateTerrain({seed,halfSize:HALF_SIZE})){
   return generateFarmLayout({terrain}).map(({kind,x,z},id)=>{
     const {name,w,d,h,requiredForClear}=FARM_OBJECTS[kind]

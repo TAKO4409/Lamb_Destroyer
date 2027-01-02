@@ -1,4 +1,4 @@
-import {FARM_OBJECTS} from './farmObjects.mjs?v=gm017r1'
+import {FARM_OBJECTS} from './farmObjects.mjs?v=cl014'
 const OBJECT_POINTS = Object.freeze(Object.fromEntries(
   Object.entries(FARM_OBJECTS).map(([kind,item])=>[kind,item.points])
 ))

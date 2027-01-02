@@ -1,6 +1,6 @@
 // Bake stationary parts independently of the rotor. All units in metres.
-import {bake} from './farmView.mjs?v=gm017r1'
-import {FARM_OBJECTS} from './logic/farmObjects.mjs?v=gm017r1'
+import {bake} from './farmView.mjs?v=cl014'
+import {FARM_OBJECTS} from './logic/farmObjects.mjs?v=cl014'
 
 export function createLandmark(T,kind){
   const root=new T.Group(), parts=new T.Group()
